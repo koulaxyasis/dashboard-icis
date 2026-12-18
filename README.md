@@ -14,13 +14,13 @@ Open any `.html` file directly in your browser — no build step, no install.
 
 | File | What it is |
 |---|---|
-| [index.html](index.html) | Goals tracker (Day Ring, Goal Ticker, To Do list) — the home page |
-| [health.html](health.html) | Supplement / daily stack tracker |
+| [index.html](index.html) | The Hub — Daily Quests, Today's Quests, story and world map (home page) |
+| [planner.html](planner.html) | War Room — Today's Quests, weekly board, quest lines, Sunday review |
 | [po-water.html](po-water.html) | Water intake tracker |
 | [finance.html](finance.html) | Finances |
 | [gym.html](gym.html) | Progressive overload gym tracker |
 | [care.html](care.html) | Home-care routine, daily log and danger signs (local-only, not synced) |
-| [topbar.js](topbar.js) | Shared top bar — auto-injected into pages that `<script src="topbar.js">` |
+| [ui-kit.js](ui-kit.js) | Shared theme, top HUD and bottom nav — included by every page |
 
 Each app stores its own state in browser `localStorage`. No accounts, no server.
 

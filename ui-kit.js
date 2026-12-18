@@ -60,7 +60,6 @@
   // ---------------------------------------------------------------
   var WORLD = [
     { key: 'hub',     href: 'index.html',     lore: 'Adventurer Hub',    practical: 'Home',            icon: 'star',     color: '#E9BE6E' },
-    { key: 'quest',   href: 'main.html',      lore: 'Quest Board',       practical: 'Goals',           icon: 'quest',    color: '#FBBF24' },
     { key: 'career',  href: 'career.html',    lore: 'Career Guild',      practical: 'Career',          icon: 'career',   color: '#E9BE6E' },
     { key: 'planner', href: 'planner.html',   lore: 'War Room',          practical: 'Planner',         icon: 'planner',  color: '#F0A868' },
     { key: 'guild',   href: 'guild.html',     lore: "Adventurer's Guild",practical: 'Projects',        icon: 'guild',    color: '#A78BFA' },
@@ -75,7 +74,7 @@
   ];
 
   // Bottom nav keeps to five so the tap targets stay usable on a phone.
-  var NAV = ['hub', 'quest', 'career', 'guild', 'hero'];
+  var NAV = ['hub', 'planner', 'career', 'guild', 'hero'];
 
   // ---------------------------------------------------------------
   // Theme
@@ -433,7 +432,7 @@ body.no-motion *, body.no-motion *::before, body.no-motion *::after {
     for (var i = 0; i < WORLD.length; i++) {
       if (WORLD[i].href.toLowerCase() === file) return WORLD[i].key;
     }
-    if (file === 'health.html') return 'guild';
+    if (file === 'main.html') return 'planner';
     return 'hub';
   }
 

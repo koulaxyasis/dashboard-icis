@@ -17,7 +17,6 @@
 <script src="ui-kit.js"></script>
 <script src="quest-ui.js"></script>
 <script src="planner-core.js"></script>
-<script src="codex.js"></script>
 <script src="nova.js"></script>
 <style>
 /* ---- hero banner ---- */
@@ -37,16 +36,8 @@
 .story-t { font-size:18px; font-weight:700; color:var(--text); margin:5px 0 3px; letter-spacing:-.015em; }
 .story-cta { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
 
-/* quest card styles now live in quest-ui.js, shared with the Quest Board */
+/* quest card styles now live in quest-ui.js, shared with the War Room */
 
-/* ---- contracts ---- */
-.ct { display:flex; align-items:center; gap:11px; padding:11px 13px; margin-bottom:7px; }
-.ct.done { border-color:rgba(107,227,164,.26); }
-.ct-b { flex:1; min-width:0; }
-.ct-t { font-size:12.5px; font-weight:600; color:var(--text); }
-.ct.done .ct-t { color:var(--ok); }
-.ct-s { font-size:10.5px; color:var(--text-3); margin-top:2px; }
-.ct-n { flex:none; font-family:var(--mono); font-size:11px; color:var(--text-3); }
 
 /* ---- world map ---- */
 .world { display:grid; grid-template-columns:repeat(auto-fit,minmax(152px,1fr)); gap:10px; }
@@ -57,8 +48,11 @@
 .loc-p { font-size:10.5px; color:var(--text-3); margin-top:2px; }
 .loc-v { font-family:var(--mono); font-size:10.5px; margin-top:7px; }
 
-.two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-@media (max-width:760px){ .two{ grid-template-columns:1fr; } }
+/* career / tavern / reward: three across on wide screens, stacked on a phone */
+.side { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 10px; margin-top:8px; }
+.side > div { display:flex; flex-direction:column; }
+.side .card.mini { flex:1; }
+@media (max-width:760px){ .side{ grid-template-columns:1fr; } }
 
 .mini { padding:14px; }
 .mini-t { font-size:13px; font-weight:650; color:var(--text); }
@@ -104,10 +98,6 @@
   <!-- 9 — Nova -->
   <div id="novaMount" style="margin-top:10px"></div>
 
-  <!-- Codex: one long-form passage a day, derived from the date -->
-  <div class="sec"><span class="sec-t">Codex</span><span class="sec-m" id="cxMeta">changes daily</span></div>
-  <section id="codexCard"></section>
-
   <!-- 3,4 — Main Story + Continue Quest -->
   <div class="sec"><span class="sec-t">Main Story</span><span class="sec-m" id="storyMeta"></span></div>
   <section class="card ornate story" id="story"></section>
@@ -117,21 +107,18 @@
   <!-- the War Room's Today's Quests, the same list as on planner.html -->
   <div id="plannerQuests"></div>
 
-  <div class="two" style="margin-top:22px">
-    <div>
-      <!-- 6 — weekly contracts -->
-      <div class="sec" style="margin-top:0"><span class="sec-t">Guild Contracts</span><span class="sec-m" id="ctMeta"></span></div>
-      <div id="contracts"></div>
-    </div>
+  <div class="side">
     <div>
       <!-- 7 — career campaign progress -->
-      <div class="sec" style="margin-top:0"><span class="sec-t">Career Campaign</span><span class="sec-m" id="campMeta"></span></div>
+      <div class="sec"><span class="sec-t">Career Campaign</span><span class="sec-m" id="campMeta"></span></div>
       <a class="card mini" href="career.html" style="display:block;text-decoration:none" id="camp"></a>
-
+    </div>
+    <div>
       <!-- 8 — upcoming social plan -->
       <div class="sec"><span class="sec-t">Tavern</span><span class="sec-m">next plan</span></div>
       <a class="card mini" href="tavern.html" style="display:block;text-decoration:none" id="social"></a>
-
+    </div>
+    <div>
       <!-- 10 — recent reward -->
       <div class="sec"><span class="sec-t">Latest Reward</span><span class="sec-m" id="rewMeta"></span></div>
       <a class="card mini" href="character.html?tab=achievements" style="display:block;text-decoration:none" id="reward"></a>
@@ -238,24 +225,6 @@
   }
 
   /* ---------- daily quests ---------- */
-  /* ---------- contracts ---------- */
-  function renderContracts() {
-    var c = QE.contracts();
-    $('contracts').innerHTML = c.list.map(function (x) {
-      return '<div class="card ct' + (x.complete ? ' done' : '') + '">' +
-        '<span style="color:' + (x.complete ? 'var(--ok)' : 'var(--text-3)') + '">' +
-          UI.icon(x.complete ? 'check' : 'clock', 15) + '</span>' +
-        '<div class="ct-b">' +
-          '<div class="ct-t">' + UI.esc(x.name) + '</div>' +
-          '<div class="ct-s">' + UI.esc(x.lore) + ' · +' + x.xp + ' XP</div>' +
-          '<div style="margin-top:6px">' + UI.bar(x.pct) + '</div>' +
-        '</div>' +
-        '<span class="ct-n">' + Math.min(x.have, x.need) + '/' + x.need + '</span>' +
-      '</div>';
-    }).join('');
-    $('ctMeta').textContent = c.done + ' / ' + c.total + ' this week';
-  }
-
   /* ---------- side cards ---------- */
   function renderSide() {
     var s = GS.get(), t = GS.totals();
@@ -293,7 +262,6 @@
   function renderWorld() {
     var t = GS.totals();
     var stat = {
-      quest: function () { var v = QE.todayView(); return v.done + '/' + v.total + ' quests'; },
       career: function () { return 'LV ' + t.byId.career.level; },
       // Read-only peek at the Planner's own key: today's must-dos kept.
       planner: function () {
@@ -338,19 +306,19 @@
     renderBanner(); renderStory();
     if (daily) daily.redraw();
     if (plan) plan.redraw();
-    renderContracts(); renderSide(); renderWorld();
+    renderSide(); renderWorld();
   }
 
   /* ---------- interactions ---------- */
   // The daily board and Today's Quests are mounted from quest-ui.js so
-  // the Hub and the Quest Board stay identical. Both call back here to
-  // refresh the banner, contracts and side cards after a change.
+  // the Hub and the War Room stay identical. Both call back here to
+  // refresh the banner and side cards after a change.
   var daily = window.QuestUI.mountDaily('dailyQuests', { onChange: afterQuestChange });
   var plan  = window.QuestUI.mountPlanner('plannerQuests', { onChange: afterQuestChange });
 
   function afterQuestChange() {
     GS.reconcile();
-    renderBanner(); renderContracts(); renderSide(); renderWorld();
+    renderBanner(); renderSide(); renderWorld();
   }
 
   /* ---------- Your Data modal (preserved) ---------- */
@@ -432,10 +400,6 @@
   /* ---------- boot ---------- */
   renderAll();
   if (window.Nova) window.Nova.mount('novaMount', { respectDismiss: true });
-  if (window.Codex) {
-    window.Codex.mount('codexCard');
-    $('cxMeta').textContent = window.Codex.count + ' entries · changes daily';
-  }
   document.addEventListener('icis:update', renderBanner);
 
   document.addEventListener('DOMContentLoaded', function () {

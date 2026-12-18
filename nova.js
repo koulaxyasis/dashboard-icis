@@ -219,7 +219,7 @@
   // ---------------------------------------------------------------
   var A = {
     career:   { label: 'Open Career Guild', href: 'career.html' },
-    quests:   { label: 'Open Quest Board',  href: 'main.html' },
+    quests:   { label: 'Open War Room',     href: 'planner.html' },
     hub:      { label: 'Open Hub',          href: 'index.html' },
     guild:    { label: 'Open Projects',     href: 'guild.html' },
     training: { label: 'Open Training',     href: 'gym.html' },

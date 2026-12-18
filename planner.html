@@ -135,29 +135,6 @@ button.pl-et:hover { text-decoration:underline; text-decoration-color:var(--text
   .pl-cadd { padding:7px 0; }
 }
 
-/* ---- time split ---- */
-.pl-split-top { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; }
-.pl-split-top .fl { margin:0; }
-.pl-split-top input { width:90px; flex:none; text-align:right; }
-.pl-split-row { padding:11px 0; border-bottom:1px solid rgba(255,255,255,.05); }
-.pl-split-row:last-child { border-bottom:0; padding-bottom:2px; }
-.pl-sh { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
-.pl-sn { font-size:13px; font-weight:650; color:var(--text); min-width:0; }
-.pl-sp { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--lc); flex:none; }
-input[type=range].pl-range { -webkit-appearance:none; appearance:none; width:100%; height:24px; padding:0; margin:4px 0 2px;
-  border:0; border-radius:0; background:transparent; }
-.pl-range:focus { outline:none; }
-.pl-range::-webkit-slider-runnable-track { height:6px; border-radius:4px;
-  background:linear-gradient(90deg, var(--lc) var(--p, 0%), rgba(255,255,255,.1) var(--p, 0%)); }
-.pl-range::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; margin-top:-7px; border-radius:50%;
-  background:var(--text); border:3px solid var(--lc); box-shadow:0 2px 8px rgba(0,0,0,.4); }
-.pl-range::-moz-range-track { height:6px; border-radius:4px; background:rgba(255,255,255,.1); }
-.pl-range::-moz-range-progress { height:6px; border-radius:4px; background:var(--lc); }
-.pl-range::-moz-range-thumb { width:15px; height:15px; border-radius:50%; background:var(--text); border:3px solid var(--lc); }
-.pl-range[disabled] { opacity:.5; }
-.pl-pva { display:grid; grid-template-columns:56px 1fr 46px; gap:5px 9px; align-items:center; font-size:10.5px; color:var(--text-3); margin-top:5px; }
-.pl-pva .mono { text-align:right; color:var(--text-2); font-size:11px; }
-
 /* ---- quest lines ---- */
 .pl-lines { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(330px,100%),1fr)); gap:10px; align-items:start; }
 .pl-line { padding:15px; }
@@ -179,28 +156,6 @@ input[type=range].pl-range { -webkit-appearance:none; appearance:none; width:100
 .pl-logrs { margin-top:6px; }
 .pl-logr { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-3); }
 .pl-logr .mono { flex:none; }
-
-/* ---- roadmap ---- */
-.pl-rm-row { display:grid; grid-template-columns:118px repeat(var(--n), minmax(0,1fr)); gap:10px; padding:11px 13px;
-  border-bottom:1px solid rgba(255,255,255,.05); align-items:start; }
-.pl-rm-row:last-child { border-bottom:0; }
-.pl-rm-row.now { background:rgba(233,190,110,.05); }
-.pl-rm-head { padding-top:12px; padding-bottom:9px; font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; }
-.pl-rw { font-size:12.5px; font-weight:700; color:var(--text); display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; }
-.pl-rw small { display:block; width:100%; font-family:var(--mono); font-size:10.5px; color:var(--text-3); font-weight:400; }
-.pl-rc { min-width:0; }
-.pl-rcl { display:none; font-size:9.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--lc); margin-bottom:3px; }
-.pl-rci { display:flex; gap:7px; align-items:flex-start; }
-.pl-rci .pl-box { margin-top:5px; }
-.pl-rin { padding:4px 7px; font-size:12.5px; line-height:1.4; background:transparent; border-color:transparent; resize:none; min-height:0; }
-.pl-rin:hover { border-color:var(--line); }
-.pl-rin:focus { background:rgba(0,0,0,.3); }
-.pl-rc.done .pl-rin { color:var(--text-3); text-decoration:line-through; }
-@media (max-width:720px) {
-  .pl-rm-head { display:none; }
-  .pl-rm-row { grid-template-columns:1fr; gap:12px; }
-  .pl-rcl { display:block; }
-}
 
 /* ---- review ---- */
 .pl-rv-closed { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
@@ -324,27 +279,13 @@ body.pl-lock { overflow:hidden; }
   </div>
   <section class="card pl-board" id="board"></section>
 
-  <div id="blkSplit">
-    <div class="sec"><span class="sec-t">Time Split</span><span class="sec-m" id="splitMeta"></span></div>
-    <section class="card pad" id="split"></section>
-  </div>
-
   <!-- 3 — quest lines -->
   <div id="blkLines">
     <div class="sec"><span class="sec-t">Quest Lines</span><span id="lineNew"></span></div>
     <div class="pl-lines" id="lines"></div>
   </div>
 
-  <!-- 4 — roadmap -->
-  <div id="blkRoadmap">
-    <div class="sec">
-      <span class="sec-t">4-Week Roadmap</span>
-      <span class="pl-wnav"><span class="sec-m" id="rmMeta"></span><button class="btn sm" data-act="rm-restart">Restart from this week</button></span>
-    </div>
-    <section class="card" id="roadmap"></section>
-  </div>
-
-  <!-- 5 — Sunday review + history -->
+  <!-- 4 — Sunday review + history -->
   <div id="blkReview">
     <div class="sec"><span class="sec-t">Sunday Review</span><span class="sec-m" id="rvMeta"></span></div>
     <section class="card ornate pad" id="review"></section>
@@ -399,26 +340,7 @@ body.pl-lock { overflow:hidden; }
   function tk(id, line, title, energy, minutes, repeat) {
     return { id: id, line: line, title: title, energy: energy, minutes: minutes, repeat: repeat, due: '' };
   }
-  var ROADMAP_SEED = {
-    clip: ['Post 2 clips a day; find 2 campaigns that pay',
-           'Ramp to 3 a day; first payout submitted',
-           '4 a day; cut every campaign that does not pay',
-           '4–5 a day on the hooks that proved themselves'],
-    design: ['Figma fundamentals; Contra + LinkedIn profiles live',
-             'Case study 1: landing page',
-             'Case study 2: social media kit; 5 pitches out',
-             'Case study 3: finance report / pitch deck; 5 pitches out'],
-    finance: ['INCO 2-page summary drafted',
-              'INCO model cleaned; LinkedIn breakdown #1',
-              'FP&A case: budget vs actual + variance analysis',
-              'Rolling forecast dashboard; breakdown #2; applications out']
-  };
-
   function seed() {
-    var cells = {};
-    Object.keys(ROADMAP_SEED).forEach(function (l) {
-      ROADMAP_SEED[l].forEach(function (t, i) { cells[i + '|' + l] = { t: t, done: false }; });
-    });
     return {
       v: 1,
       lines: [
@@ -454,9 +376,7 @@ body.pl-lock { overflow:hidden; }
       today: { date: '', ids: [] },
       board: [],          // { id, date, block, task }
       logs: [],           // { id, date, line, v: { fieldKey: n } }
-      roadmap: { start: GS.weekStart(today()), cells: cells },
-      split: { clip: 40, design: 35, finance: 25 },
-      settings: { weekHours: 20, peakFrom: '', peakTo: '', exam: false, lowDate: '' },
+      settings: { peakFrom: '', peakTo: '', exam: false, lowDate: '' },
       days: {},           // date -> { d, t }: each day's Today's Quests result
       drafts: {},         // weekStart -> review answers in progress
       reviews: []
@@ -472,8 +392,6 @@ body.pl-lock { overflow:hidden; }
     });
     ['board', 'logs', 'reviews'].forEach(function (k) { if (!Array.isArray(s[k])) s[k] = []; });
     Object.keys(base.settings).forEach(function (k) { if (!(k in s.settings)) s.settings[k] = base.settings[k]; });
-    if (!s.roadmap.cells || typeof s.roadmap.cells !== 'object') s.roadmap.cells = {};
-    if (!s.roadmap.start) s.roadmap.start = base.roadmap.start;
     if (!s.today || !Array.isArray(s.today.ids)) s.today = { date: '', ids: [] };
     s.lines.forEach(function (l) { if (!Array.isArray(l.fields)) l.fields = []; });
     return s;
@@ -581,41 +499,6 @@ body.pl-lock { overflow:hidden; }
       Object.keys(m).forEach(function (p) { if (m[p]) t += num(m[p].xp); });
     });
     return t;
-  }
-
-  // ---------------------------------------------------------------
-  // Time split. Always sums to 100 across the current quest lines.
-  // ---------------------------------------------------------------
-  function shares(raw, total) {
-    var sum = raw.reduce(function (a, b) { return a + b; }, 0);
-    if (sum <= 0) { raw = raw.map(function () { return 1; }); sum = raw.length; }
-    var exact = raw.map(function (v) { return v * total / sum; });
-    var out = exact.map(Math.floor);
-    var rem = total - out.reduce(function (a, b) { return a + b; }, 0);
-    exact.map(function (v, i) { return { i: i, f: v - out[i] }; })
-      .sort(function (a, b) { return b.f - a.f; })
-      .slice(0, rem).forEach(function (x) { out[x.i]++; });
-    return out;
-  }
-  function splitNow() {
-    var ids = state.lines.map(function (l) { return l.id; });
-    if (!ids.length) return {};
-    var vals = shares(ids.map(function (id) { return Math.max(0, num(state.split[id])); }), 100);
-    var out = {};
-    ids.forEach(function (id, i) { out[id] = vals[i]; });
-    return out;
-  }
-  // Move one slider; the others give or take in proportion to their size.
-  function rebalance(cur, id, v) {
-    var ids = state.lines.map(function (l) { return l.id; });
-    var others = ids.filter(function (x) { return x !== id; });
-    v = others.length ? Math.max(0, Math.min(100, Math.round(v))) : 100;
-    var out = {};
-    out[id] = v;
-    if (!others.length) return out;
-    var vals = shares(others.map(function (x) { return Math.max(0, num(cur[x])); }), 100 - v);
-    others.forEach(function (x, i) { out[x] = vals[i]; });
-    return out;
   }
 
   // ---------------------------------------------------------------
@@ -949,52 +832,6 @@ body.pl-lock { overflow:hidden; }
   }
 
   // ---------------------------------------------------------------
-  // Time split — planned vs actual hours per track
-  // ---------------------------------------------------------------
-  function renderSplit() {
-    var sp = splitNow(), st = weekStats(GS.weekStart(today())), hrs = num(state.settings.weekHours);
-    var rows = state.lines.map(function (l) {
-      return { l: l, pct: sp[l.id], planned: hrs * sp[l.id] / 100, actual: (st.mins[l.id] || 0) / 60 };
-    });
-    var max = Math.max.apply(null, [1].concat(rows.map(function (r) { return Math.max(r.planned, r.actual); })));
-    var tp = 0, ta = 0;
-    rows.forEach(function (r) { tp += r.planned; ta += r.actual; });
-    $('splitMeta').textContent = ta.toFixed(1) + 'h done of ' + tp.toFixed(1) + 'h planned';
-
-    $('split').innerHTML =
-      '<div class="pl-split-top"><label class="fl" for="weekHours">Hours to plan this week</label>' +
-        '<input id="weekHours" type="number" min="0" max="120" step="1" inputmode="numeric" value="' + hrs + '"></div>' +
-      (rows.length ? rows.map(function (r) {
-        var c = esc(r.l.color);
-        return '<div class="pl-split-row" style="--lc:' + c + '">' +
-          '<div class="pl-sh"><span class="pl-sn trunc">' + esc(r.l.name) + '</span><span class="pl-sp" data-sp="' + r.l.id + '">' + r.pct + '%</span></div>' +
-          '<input type="range" class="pl-range" min="0" max="100" step="1" value="' + r.pct + '" data-split="' + r.l.id + '" ' +
-            'style="--p:' + r.pct + '%" aria-label="Share of the week for ' + esc(r.l.name) + '"' + (rows.length < 2 ? ' disabled' : '') + '>' +
-          '<div class="pl-pva">' +
-            '<span>Planned</span><div class="track sm"><div class="fill plain" style="width:' + (r.planned / max * 100).toFixed(1) + '%;color:' + c + ';opacity:.4"></div></div>' +
-            '<span class="mono" data-plh="' + r.l.id + '">' + r.planned.toFixed(1) + 'h</span>' +
-            '<span>Actual</span><div class="track sm"><div class="fill plain" style="width:' + (r.actual / max * 100).toFixed(1) + '%;color:' + c + '"></div></div>' +
-            '<span class="mono">' + r.actual.toFixed(1) + 'h</span>' +
-          '</div></div>';
-      }).join('') : '<div class="empty">Add a quest line to split the week.</div>') +
-      '<div class="pl-foot">Actual hours come from the estimated minutes of everything you tick off this week.</div>';
-  }
-
-  function liveSplit(input) {
-    var nv = rebalance(splitNow(), input.getAttribute('data-split'), num(input.value));
-    var hrs = num(state.settings.weekHours);
-    Object.keys(nv).forEach(function (k) {
-      var r = document.querySelector('[data-split="' + k + '"]');
-      if (r) { if (r !== input) r.value = nv[k]; r.style.setProperty('--p', nv[k] + '%'); }
-      var p = document.querySelector('[data-sp="' + k + '"]');
-      if (p) p.textContent = nv[k] + '%';
-      var ph = document.querySelector('[data-plh="' + k + '"]');
-      if (ph) ph.textContent = (hrs * nv[k] / 100).toFixed(1) + 'h';
-    });
-    return nv;
-  }
-
-  // ---------------------------------------------------------------
   // 3 — Quest Lines
   // ---------------------------------------------------------------
   function logLine(l, sums) {
@@ -1260,12 +1097,7 @@ body.pl-lock { overflow:hidden; }
         rec.color = COLORS.indexOf(col) !== -1 ? col : COLORS[0];
         rec.disc = discs.some(function (x) { return x.id === disc; }) ? disc : 'arcana';
         rec.fields = parseFields($('mFields').value, cur.fields || []);
-        if (!l) {
-          var before = splitNow();
-          state.lines.push(rec);
-          before[rec.id] = 0;
-          state.split = rebalance(before, rec.id, Math.round(100 / state.lines.length));
-        }
+        if (!l) state.lines.push(rec);
         closeModal();
         commit();
       },
@@ -1276,8 +1108,6 @@ body.pl-lock { overflow:hidden; }
         state.tasks.filter(function (t) { return t.line === l.id; }).forEach(function (t) { removeTask(t.id); });
         state.lines = state.lines.filter(function (x) { return x.id !== l.id; });
         state.logs = state.logs.filter(function (e) { return e.line !== l.id; });
-        Object.keys(state.roadmap.cells).forEach(function (k) { if (k.split('|')[1] === l.id) delete state.roadmap.cells[k]; });
-        delete state.split[l.id];
         closeModal();
         commit(true);
       }
@@ -1292,7 +1122,6 @@ body.pl-lock { overflow:hidden; }
         field('Peak focus from', '<input id="mPf" type="time" value="' + esc(s.peakFrom) + '">', 'mPf') +
         field('until', '<input id="mPt" type="time" value="' + esc(s.peakTo) + '">', 'mPt') +
       '</div>' +
-      field('Hours to plan each week', '<input id="mWh" type="number" min="0" max="120" step="1" inputmode="numeric" value="' + num(s.weekHours) + '">', 'mWh') +
       '<div class="m-act">' +
         (s.peakFrom ? '<button class="btn" data-act="m-clear">Clear peak hours</button>' : '') +
         '<button class="btn" data-act="m-close">Cancel</button>' +
@@ -1301,7 +1130,6 @@ body.pl-lock { overflow:hidden; }
       save: function () {
         state.settings.peakFrom = $('mPf').value || '';
         state.settings.peakTo = state.settings.peakFrom ? ($('mPt').value || '') : '';
-        state.settings.weekHours = Math.max(0, Math.min(120, Math.round(num($('mWh').value))));
         closeModal();
         commit();
       },
@@ -1315,35 +1143,7 @@ body.pl-lock { overflow:hidden; }
   }
 
   // ---------------------------------------------------------------
-  // 4 — 4-Week Roadmap
-  // ---------------------------------------------------------------
-  function renderRoadmap() {
-    var start = state.roadmap.start, cur = GS.weekStart(today()), n = state.lines.length;
-    var into = GS.daysBetween(start, cur);
-    $('rmMeta').textContent = into >= 28 ? 'finished ' + fmtDay(GS.shiftKey(start, 27)) : 'from ' + fmtDay(start);
-    if (!n) { $('roadmap').innerHTML = '<div class="empty">Add a quest line to plan its milestones.</div>'; return; }
-    var headRow = '<div class="pl-rm-row pl-rm-head" style="--n:' + n + '"><span></span>' + state.lines.map(function (l) {
-      return '<span class="trunc" style="color:' + esc(l.color) + '">' + esc(l.name) + '</span>';
-    }).join('') + '</div>';
-    var rows = [0, 1, 2, 3].map(function (w) {
-      var wk = GS.shiftKey(start, w * 7), now = wk === cur;
-      return '<div class="pl-rm-row' + (now ? ' now' : '') + '" style="--n:' + n + '">' +
-        '<div class="pl-rw">Week ' + (w + 1) + (now ? '<span class="chip on">now</span>' : '') + '<small>' + fmtRange(wk) + '</small></div>' +
-        state.lines.map(function (l) {
-          var k = w + '|' + l.id, c = state.roadmap.cells[k] || { t: '', done: false };
-          return '<div class="pl-rc' + (c.done ? ' done' : '') + '" style="--lc:' + esc(l.color) + '">' +
-            '<span class="pl-rcl">' + esc(l.name) + '</span><div class="pl-rci">' +
-            '<button class="pl-box sm' + (c.done ? ' on' : '') + '" data-act="rm-toggle" data-id="' + k + '" ' +
-              'aria-label="Milestone reached"' + (c.t ? '' : ' disabled') + '>' + ic('check', 11) + '</button>' +
-            '<textarea class="pl-rin" rows="2" maxlength="140" data-rm="' + k + '" aria-label="' + esc(l.name) + ', week ' + (w + 1) + '" ' +
-              'placeholder="Milestone for this week…">' + esc(c.t) + '</textarea></div></div>';
-        }).join('') + '</div>';
-    }).join('');
-    $('roadmap').innerHTML = headRow + rows;
-  }
-
-  // ---------------------------------------------------------------
-  // 5 — Sunday Review
+  // 4 — Sunday Review
   // ---------------------------------------------------------------
   var reviewOpen = false;
   var openHist = {};
@@ -1384,7 +1184,7 @@ body.pl-lock { overflow:hidden; }
         '<button class="btn" data-act="rv-open">Open now</button></div>';
       return;
     }
-    var st = weekStats(wk), sp = splitNow(), hrs = num(state.settings.weekHours), dr = draft(wk);
+    var st = weekStats(wk), dr = draft(wk);
     $('review').innerHTML =
       '<div class="pl-rv-h"><div><span class="lore">' + (sun ? 'Sunday · ' : '') + 'Weekly review</span>' +
         '<div class="pl-ln">' + fmtRange(wk) + '</div></div>' +
@@ -1393,7 +1193,7 @@ body.pl-lock { overflow:hidden; }
       state.lines.map(function (l) {
         return '<div class="pl-rv-line" style="--lc:' + esc(l.color) + '">' +
           '<div class="pl-sh"><span class="pl-sn"><span class="pl-dot" style="display:inline-block;margin-right:7px"></span>' + esc(l.name) + '</span>' +
-            '<span class="mono">' + fmtH(st.mins[l.id] || 0) + ' of ' + (hrs * (sp[l.id] || 0) / 100).toFixed(1) + 'h</span></div>' +
+            '<span class="mono">' + fmtH(st.mins[l.id] || 0) + '</span></div>' +
           (l.fields.length ? '<div class="pl-rv-sums">' + logLine(l, st.sums[l.id] || {}) + '</div>' : '') +
         '</div>';
       }).join('') +
@@ -1412,14 +1212,14 @@ body.pl-lock { overflow:hidden; }
   }
 
   function saveReview() {
-    var wk = GS.weekStart(today()), st = weekStats(wk), sp = splitNow(), hrs = num(state.settings.weekHours), dr = draft(wk);
+    var wk = GS.weekStart(today()), st = weekStats(wk), dr = draft(wk);
     var rec = {
       week: wk, at: Date.now(),
       paid: String(dr.paid || '').trim(), cut: String(dr.cut || '').trim(), next: String(dr.next || '').trim(),
       income: incomeOf(dr, st), saved: num(dr.saved), earned: st.earned, xp: st.xp, mins: st.total,
       lines: state.lines.map(function (l) {
         return {
-          name: l.name, color: l.color, min: st.mins[l.id] || 0, planned: hrs * (sp[l.id] || 0) / 100,
+          name: l.name, color: l.color, min: st.mins[l.id] || 0,
           sums: l.fields.map(function (f) { return { label: f.label, money: f.money, v: (st.sums[l.id] || {})[f.k] || 0 }; })
         };
       })
@@ -1447,7 +1247,7 @@ body.pl-lock { overflow:hidden; }
           para('What paid off', r.paid) + para('What to cut', r.cut) + para('Next week’s big quest', r.next) +
           '<div class="fl">The week</div>' +
           (r.lines || []).map(function (l) {
-            return '<p><span style="color:' + esc(l.color) + '">' + esc(l.name) + '</span> · ' + fmtH(l.min) + ' of ' + num(l.planned).toFixed(1) + 'h' +
+            return '<p><span style="color:' + esc(l.color) + '">' + esc(l.name) + '</span> · ' + fmtH(l.min) +
               ((l.sums || []).length ? ' · ' + l.sums.map(function (s) { return fmtVal(s.v, s.money) + ' ' + esc(s.label.toLowerCase()); }).join(' · ') : '') + '</p>';
           }).join('') +
           '<p>' + fmtVal(r.earned, true) + ' earned · ' + fmtVal(r.saved, true) + ' saved of ' + fmtVal(r.income, true) + ' · ' + UI.fmt(r.xp) + ' planner XP</p>' +
@@ -1496,14 +1296,12 @@ body.pl-lock { overflow:hidden; }
     if (PC.roll(state)) persist();
     keepInputs(function () {
       var exam = examOn();
-      $('blkSplit').hidden = exam;
       $('blkLines').hidden = exam;
-      $('blkRoadmap').hidden = exam;
       $('blkReview').hidden = exam && !reviewOpen;
       renderTop();
       renderToday();
       renderBoard();
-      if (!exam) { renderSplit(); renderLines(); renderRoadmap(); }
+      if (!exam) renderLines();
       renderReview();
       renderHistory();
     });
@@ -1606,16 +1404,6 @@ body.pl-lock { overflow:hidden; }
         state.logs = state.logs.filter(function (x) { return x.id !== id; });
         commit();
         break;
-      case 'rm-toggle':
-        var c = state.roadmap.cells[id];
-        if (c && c.t) { c.done = !c.done; commit(); }
-        break;
-      case 'rm-restart':
-        if (!confirm('Start the 4-week roadmap from this week? Milestone text is kept; the ticks are cleared.')) return;
-        state.roadmap.start = GS.weekStart(today());
-        Object.keys(state.roadmap.cells).forEach(function (k) { state.roadmap.cells[k].done = false; });
-        commit();
-        break;
       case 'exam':
         state.settings.exam = !state.settings.exam;
         commit();
@@ -1644,7 +1432,6 @@ body.pl-lock { overflow:hidden; }
 
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.matches('[data-split]')) { liveSplit(t); return; }
     if (t.matches('[data-draft]')) {
       var wk = GS.weekStart(today());
       var d = state.drafts[wk] || (state.drafts[wk] = Object.assign({}, draft(wk)));
@@ -1652,34 +1439,6 @@ body.pl-lock { overflow:hidden; }
       d[k] = String(t.value).slice(0, 600);
       persist();
       if (k === 'income' || k === 'saved') $('saveLine').innerHTML = savingsLine(incomeOf(d, weekStats(wk)), num(d.saved));
-    }
-  });
-
-  document.addEventListener('change', function (e) {
-    var t = e.target;
-    if (t.matches('[data-split]')) {
-      state.split = rebalance(splitNow(), t.getAttribute('data-split'), num(t.value));
-      persist();
-      renderSplit();
-      if (reviewOpen || isSunday()) renderReview();
-      return;
-    }
-    if (t.id === 'weekHours') {
-      state.settings.weekHours = Math.max(0, Math.min(120, Math.round(num(t.value))));
-      persist();
-      renderSplit();
-      if (reviewOpen || isSunday()) renderReview();
-      return;
-    }
-    if (t.matches('[data-rm]')) {
-      // Saved in place, not re-rendered, so tabbing to the next milestone keeps focus.
-      var k = t.getAttribute('data-rm');
-      var c = state.roadmap.cells[k] || (state.roadmap.cells[k] = { t: '', done: false });
-      c.t = String(t.value).trim().slice(0, 140);
-      if (!c.t) c.done = false;
-      persist();
-      var box = t.parentNode.querySelector('[data-act="rm-toggle"]');
-      if (box) box.disabled = !c.t;
     }
   });
 

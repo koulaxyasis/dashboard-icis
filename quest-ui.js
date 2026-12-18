@@ -10,7 +10,7 @@
 //                  through planner-core.js. Unfinished ones carry over,
 //                  and keeping all of them is what moves the streak.
 //
-// The Hub and the Quest Board both mount these, so the two surfaces can
+// The Hub and the War Room both mount these, so the two surfaces can
 // never drift apart visually or behaviourally.
 // =============================================================
 (function () {

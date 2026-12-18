@@ -2,7 +2,7 @@
 // ICIS — the Planner's Today's Quests, shared.
 //
 // The War Room (planner.html) owns `planner:v1`, but its Today's Quests
-// also show on the Hub and the Quest Board next to the Daily Quests.
+// also show on the Hub next to the Daily Quests.
 // Everything that decides what is on today's list, and what ticking one
 // off means, lives here so the three surfaces can never disagree.
 //
@@ -169,7 +169,7 @@
     return s.today.date === today() && (s.today.carried || []).indexOf(id) !== -1;
   }
 
-  // What the Hub and the Quest Board show: today's list as the War Room
+  // What the Hub shows: today's list as the War Room
   // shows it, Exam Week and low-energy days included.
   function view(s) {
     var d = today();

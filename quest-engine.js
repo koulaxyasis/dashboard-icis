@@ -653,100 +653,11 @@
     };
   }
 
-  // ---------------------------------------------------------------
-  // Guild contracts — weekly targets, derived from the trackers and
-  // the quest history. Nothing to claim: they read true or false.
-  // ---------------------------------------------------------------
-  function contracts() {
-    var s = GS.get();
-    var week = GS.weekKeys(GS.todayKey());
-    var inWeek = function (d) { return week.indexOf(d) !== -1; };
-
-    var doneDays = GS.readJSON('po_coach_workout_done', {}) || {};
-    var trained = week.filter(function (d) { return doneDays[d]; }).length;
-
-    // Same rule as the streak: every Today's Quest kept that day.
-    var perfect = week.filter(function (d) { return GS.dayStatus(d) === 'perfect'; }).length;
-
-    var w = GS.readJSON('po_water_v1', {}) || {};
-    var perUnit = w.unit === 'glass' ? (Number(w.glassMl) || 250) : (Number(w.bottleMl) || 500);
-    var kg = (w.profile && Number(w.profile.weightKg)) || 75;
-    var target = Math.max(1500, Math.round(kg * 35));
-    var hydrated = week.filter(function (d) {
-      return (Number((w.logs || {})[d]) || 0) * perUnit >= target;
-    }).length;
-
-    // Skip the first row for the same reason reconcile() does: it is
-    // written automatically when the Treasury is first opened, so it is a
-    // page visit rather than a deliberate update.
-    var hist = GS.readJSON('nw:history', []) || [];
-    var snapshot = Array.isArray(hist) && hist.slice(1).some(function (h) {
-      return inWeek(GS.dateKey(new Date(Number(h.t) || 0)));
-    });
-
-    // Career milestones ticked on the Career Guild page this week. Career
-    // quests are hand-written now, so counting quest completions would
-    // make this contract impossible rather than merely hard.
-    var careerMilestones = 0;
-    Object.keys(s.ledger).forEach(function (k) {
-      if (k.indexOf('career:') !== 0 || k.indexOf(':complete') !== -1) return;
-      var e = s.ledger[k];
-      if (e && e.at && inWeek(GS.dateKey(new Date(e.at)))) careerMilestones++;
-    });
-
-    var questsDone = 0, socialDone = 0;
-    week.forEach(function (d) {
-      var day = d === (s.quests && s.quests.date) ? { list: s.quests.list } : s.questHistory[d];
-      if (!day || !Array.isArray(day.list)) return;
-      day.list.forEach(function (q) {
-        if (!q.done) return;
-        questsDone++;
-        var cat = q.category || (LIB.byId[q.id] && LIB.byId[q.id].category);
-        if (cat === 'social') socialDone++;
-      });
-    });
-
-    var defs = [
-      { id: 'w_quests',  lore: 'The Long Watch',   name: 'Complete 20 quests',        have: questsDone, need: 20, xp: 300, disc: 'resolve' },
-      { id: 'w_career',  lore: 'Guild Commission', name: 'Clear 2 career milestones', have: careerMilestones, need: 2, xp: 280, disc: 'career' },
-      { id: 'w_train',   lore: 'Forge Week',       name: 'Train on 4 days',           have: trained,    need: 4,  xp: 220, disc: 'might' },
-      { id: 'w_perfect', lore: 'Unbroken',         name: '5 days with every quest kept', have: perfect,  need: 5,  xp: 260, disc: 'resolve' },
-      { id: 'w_water',   lore: 'Well of Vigour',   name: 'Hit water target on 5 days', have: hydrated,  need: 5,  xp: 180, disc: 'vitality' },
-      { id: 'w_social',  lore: 'Hearthlight',      name: 'Complete 2 social quests',  have: socialDone, need: 2,  xp: 160, disc: 'fellowship' },
-      { id: 'w_ledger',  lore: 'Count the Hoard',  name: 'Record a net-worth snapshot', have: snapshot ? 1 : 0, need: 1, xp: 120, disc: 'fortune' }
-    ];
-
-    // Contract XP is keyed by week, so it settles once per week and
-    // cannot be farmed by toggling the underlying data back and forth.
-    var wk = GS.weekStart(GS.todayKey());
-    var changed = false;
-    defs.forEach(function (c) {
-      c.pct = c.need ? Math.min(1, c.have / c.need) : 0;
-      c.complete = c.have >= c.need;
-      var key = 'contract:' + wk + ':' + c.id;
-      if (c.complete) {
-        if (!s.ledger[key]) {
-          s.ledger[key] = { xp: c.xp, disc: c.disc, at: Date.now(), text: 'Contract: ' + c.name };
-          changed = true;
-        }
-      } else if (s.ledger[key]) { delete s.ledger[key]; changed = true; }
-    });
-    if (changed) GS.save();
-
-    return {
-      weekStart: wk,
-      list: defs,
-      done: defs.filter(function (c) { return c.complete; }).length,
-      total: defs.length
-    };
-  }
-
   window.QuestEngine = {
     MODES: MODES,
     AUTO_CATEGORIES: AUTO_CATEGORIES,
     MANUAL_TAGS: MANUAL_TAGS,
     isAutomatable: isAutomatable,
-    contracts: contracts,
     library: library,
     byId: byId,
     ensureToday: ensureToday,
@@ -771,10 +682,8 @@
     _generate: generate
   };
 
-  // Settle the day's board and this week's contracts ONCE, at module load,
-  // before anything renders. Doing it lazily inside a render pass meant a
-  // contract could complete halfway through drawing the page: the HUD
-  // (redrawn on the state change) showed the new level while the page body
-  // still showed the number it had read a moment earlier.
-  try { ensureToday(); contracts(); } catch (e) {}
+  // Settle the day's board ONCE, at module load, before anything renders,
+  // so the HUD and the page body never read two different numbers.
+  // (Guild contracts were retired; XP they already paid stays earned.)
+  try { ensureToday(); } catch (e) {}
 })();

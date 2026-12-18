@@ -22,7 +22,6 @@ iframe{border:0;position:absolute;left:-9999px;top:0}pre{white-space:pre-wrap;pa
 <script src="../career-data.js"></script>
 <script src="../quest-engine.js"></script>
 <script src="../hero-art.js"></script>
-<script src="../codex.js"></script>
 </head>
 <body>
 <pre id="out">pending…</pre>
@@ -36,16 +35,13 @@ var GS = window.GameState, QE = window.QuestEngine, HA = window.HeroArt;
 // Containers that MUST have content. If a page's script throws mid-render
 // these stay empty, which is the signal we key on.
 var PAGES = {
-  '../index.html':        ['bName','story','codexCard','dailyQuests','plannerQuests','contracts','world','camp','social','reward'],
+  '../index.html':        ['bName','story','dailyQuests','plannerQuests','world','camp','social','reward'],
   '../career.html':       ['mission','chapters','skills'],
-  '../planner.html':      ['today','board','split','lines','roadmap','review'],
+  '../planner.html':      ['today','plDaily','board','lines','review'],
   '../tavern.html':       ['plans','people','suggestions','memories','stXp'],
-  '../character.html':    ['bName','oLv','oShield','oQuests','oContract','oNext','oDisc'],
-  '../quest-editor.html': ['list','filters','meta'],
+  '../character.html':    ['bName','oLv','oShield','oQuests','oNext','oDisc'],
   '../guild.html':        ['bosses'],
   '../nova.html':         ['novaMain'],
-  '../codex.html':        ['todayCard','filters','list'],
-  '../main.html':         ['goalTickerStage','dailyQuests','plannerQuests','gmStreak'],
   '../gym.html':          [],
   '../po-water.html':     [],
   '../caffeine.html':     ['logList'],
@@ -126,7 +122,7 @@ function probe(page, ids) {
         }
 
         // 4. the shared daily board: record what this page showed
-        var dq = d.getElementById('dailyQuests');
+        var dq = d.getElementById('dailyQuests') || d.getElementById('plDaily');
         if (dq) {
           dailySeen[page] = Array.prototype.map.call(
             dq.querySelectorAll('.q-t'), function (n) { return n.textContent.trim(); }).join(' | ');
@@ -198,12 +194,12 @@ function probe(page, ids) {
   eq('second pass :: streak still unchanged', after2.streak, baseline.streak);
   eq('second pass :: board still unchanged', after2.board, baseline.board);
 
-  // ---- the Hub and the Quest Board must show the SAME daily quests -----
+  // ---- the Hub and the War Room must show the SAME daily quests --------
   var hubDaily = dailySeen['../index.html'];
-  var boardDaily = dailySeen['../main.html'];
+  var boardDaily = dailySeen['../planner.html'];
   chk('Hub rendered the daily board', !!hubDaily, hubDaily || '');
-  chk('Quest Board rendered the daily board', !!boardDaily, boardDaily || '');
-  eq('Hub and Quest Board show the same five daily quests', boardDaily, hubDaily);
+  chk('War Room rendered the daily board', !!boardDaily, boardDaily || '');
+  eq('Hub and War Room show the same five daily quests', boardDaily, hubDaily);
   eq('daily board matches the engine',
      hubDaily, QE.todayView().list.map(function (q) { return q.practicalTitle; }).join(' | '));
 

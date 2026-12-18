@@ -53,9 +53,7 @@ function open(page, width) {
     eq('first visit stores nothing', localStorage.getItem('planner:v1'), 'null');
     eq('three quest lines seeded', qa('.pl-line').length, 3);
     eq('eighteen starter tasks', qa('.pl-line .pl-task').length, 18);
-    eq('roadmap: 4 weeks x 3 lines', qa('[data-rm]').length, 12);
-    chk('roadmap seeded with milestones', qa('[data-rm]').every(function (t) { return t.value.length > 5; }));
-    eq('split defaults 40/35/25', qa('[data-split]').map(function (r) { return r.value; }).join('/'), '40/35/25');
+    chk('no Time Split or 4-Week Roadmap', !q('#split') && !q('#roadmap') && !q('[data-split]') && !q('[data-rm]'));
     chk('weekly board has 7 days x 3 blocks', qa('.pl-col').length === 7 && qa('.pl-cell').length === 21);
     chk('the Hub’s Daily Quests show on the planner', qa('#plDaily .q').length >= 3, qa('#plDaily .q').length + ' rows');
     chk('log fields include $ approved earnings', !!q('[data-keep="log|clip|earned"]'));
@@ -136,7 +134,7 @@ function open(page, width) {
 
     // ---- exam week hides everything but 1 clip + a study block
     click('#togExam');
-    chk('exam: quest lines hidden', q('#blkLines').hidden && q('#blkRoadmap').hidden && q('#blkSplit').hidden);
+    chk('exam: quest lines hidden', q('#blkLines').hidden);
     eq('exam: today is exactly two items', qa('#today .pl-task').length, 2);
     chk('  a clip and a study block', /Post 1 clip/.test(q('#today').textContent) && /Study block/.test(q('#today').textContent));
     eq('exam: board shows 2 per day', qa('#board .pl-ent').length, 14);
@@ -230,17 +228,6 @@ function open(page, width) {
     chk('  moved back to today, it rejoins today’s list', plan().today.ids.indexOf(pickT.id) !== -1);
     eq('today is back to five', plan().today.ids.length, 5);
 
-    // ---- split sliders always total 100
-    var r0 = q('[data-split="clip"]');
-    r0.value = '60';
-    r0.dispatchEvent(new w.Event('input', { bubbles: true }));
-    r0.dispatchEvent(new w.Event('change', { bubbles: true }));
-    var sp = plan().split;
-    eq('split totals 100 after a move', sp.clip + sp.design + sp.finance, 100);
-    eq('  moved slider kept its value', sp.clip, 60);
-    chk('  others shrank in proportion', sp.design > sp.finance, JSON.stringify(sp));
-    chk('planned vs actual shown per track', qa('.pl-pva').length === 3 && /h done of/.test(q('#splitMeta').textContent));
-
     // ---- logs feed the weekly totals and the review
     q('[data-keep="log|clip|clips"]').value = '4';
     q('[data-keep="log|clip|views"]').value = '12000';
@@ -279,8 +266,6 @@ function open(page, width) {
     eq('new line added', plan().lines.length, 4);
     var nl = plan().lines[3];
     chk('  fields parsed with money flag', nl.fields.length === 2 && nl.fields[1].money && !nl.fields[0].money, JSON.stringify(nl.fields));
-    var sp2 = plan().split, tot = Object.keys(sp2).reduce(function (a, k) { return a + sp2[k]; }, 0);
-    eq('  split still totals 100', tot, 100);
     click('[data-act="line-edit"][data-id="' + nl.id + '"]');
     click('[data-act="m-del"]');
     eq('line deleted', plan().lines.length, 3);
@@ -362,16 +347,13 @@ function open(page, width) {
       GS.dayStatus(GS.todayKey()) === 'partial');
     f6.remove();
 
-    // ---- the Quest Board: no My Quests, Today's Quests and the streak pill instead
-    var f7 = await open('../main.html', 390), d7 = f7.contentWindow.document;
-    chk('Quest Board has no My Quests', !d7.getElementById('goalList') && !/My Quests/.test(d7.body.textContent));
-    eq('  it lists Today’s Quests', d7.querySelectorAll('#plannerQuests .q').length, plan().today.ids.length);
-    chk('  the ticker reads them', /\d+\/\d+/.test(d7.getElementById('goalTickerMeta').textContent) &&
-      d7.getElementById('goalTickerMeta').textContent !== '0/0');
-    chk('  the streak pill is there', !!d7.getElementById('gmStreakNum'));
-    f7.remove();
-    var f8 = await open('../index.html', 390);
-    chk('Hub has no My Quests', !f8.contentWindow.document.getElementById('myQuests'));
+    // ---- the Quest Board is retired: the nav goes to the War Room instead
+    var f8 = await open('../index.html', 390), d8 = f8.contentWindow.document;
+    chk('Hub has no My Quests', !d8.getElementById('myQuests'));
+    eq('  it lists Today’s Quests', d8.querySelectorAll('#plannerQuests .q').length, plan().today.ids.length);
+    var navHrefs = Array.prototype.map.call(d8.querySelectorAll('#icisNav a'), function (a) { return a.getAttribute('href'); });
+    chk('  the nav has the War Room, not the Quest Board',
+      navHrefs.indexOf('planner.html') !== -1 && navHrefs.indexOf('main.html') === -1, navHrefs.join(','));
     f8.remove();
 
     // ---- a device without planner data must not wipe planner XP

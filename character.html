@@ -144,9 +144,6 @@
     <div class="sec"><span class="sec-t">Today</span><span class="sec-m" id="oQMeta"></span></div>
     <div id="oQuests"></div>
 
-    <div class="sec"><span class="sec-t">This Week's Contract</span><span class="sec-m" id="oCtMeta"></span></div>
-    <div id="oContract"></div>
-
     <div class="sec"><span class="sec-t">Next Up</span><span class="sec-m">closest to unlocking</span></div>
     <div class="grid g2" id="oNext"></div>
 
@@ -167,7 +164,7 @@
     <div class="sec" style="margin-top:14px"><span class="sec-t">Tomorrow's Preview</span><span class="sec-m">no XP awarded</span></div>
     <div id="qPreview"></div>
     <div class="sec"><span class="sec-t">Quest Library</span>
-      <a class="btn sm" href="quest-editor.html">Open Quest Editor</a></div>
+</div>
     <div class="filterbar" id="qlFilter"></div>
     <section class="card qlib" id="qlList"></section>
     <div class="sub" id="qlMeta" style="margin-top:7px"></div>
@@ -380,18 +377,6 @@
         '<span class="ch-x">+' + q.xp + '</span></div>';
     }).join('') || '<div class="card empty">No quests today.</div>';
     $('oQMeta').textContent = v.done + '/' + v.total + ' complete';
-
-    // Nearest incomplete contract.
-    var c = QE.contracts();
-    var near = c.list.filter(function (x) { return !x.complete; })
-      .sort(function (a, b) { return b.pct - a.pct; })[0] || c.list[0];
-    $('oContract').innerHTML = '<div class="card pad">' +
-      '<div style="font-size:13px;font-weight:650;color:var(--text)">' + UI.esc(near.name) + '</div>' +
-      '<div style="font-size:11px;color:var(--text-3);margin:3px 0 8px">' + UI.esc(near.lore) + ' · +' + near.xp + ' XP</div>' +
-      UI.bar(near.pct) +
-      '<div style="font-family:var(--mono);font-size:10.5px;color:var(--text-3);margin-top:6px">' +
-        Math.min(near.have, near.need) + ' / ' + near.need + '</div></div>';
-    $('oCtMeta').textContent = c.done + '/' + c.total + ' done';
 
     // Nearest achievement + next cosmetic unlock.
     var ach = achievements().filter(function (a) { return !a.unlocked; })

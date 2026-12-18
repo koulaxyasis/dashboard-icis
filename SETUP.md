@@ -71,7 +71,6 @@ Redeploy. The app reads these automatically via `/api/config`.
 **Way B — edit the files:**
 Replace the old URL/key in these files:
 - [`sync.js`](sync.js)
-- [`topbar.js`](topbar.js)
 - [`gym.html`](gym.html)
 
 > ⚠️ Only the **anon** key (public) is used here. **Never** put the `service_role` key in code
@@ -80,6 +79,10 @@ Replace the old URL/key in these files:
 ---
 
 ## 3. WHOOP (optional)
+
+> ⚠️ The old Health page that hosted **Connect WHOOP** (`health.html`) has been removed, so there is
+> currently no button that starts the login. The `api/whoop-*` endpoints and the caffeine page's
+> WHOOP reader are still in place if you add one back.
 
 1. **developer.whoop.com** → create an app.
 2. Set its **Redirect URI** to exactly: `https://your-app.vercel.app/api/whoop-callback`
@@ -109,6 +112,6 @@ console.anthropic.com.
 ## TL;DR
 1. Fork → import to Vercel → deploy.
 2. New Supabase → run the **SQL** above → paste your **URL + anon key** into `sync.js`,
-   `topbar.js`, `gym.html`.
+   `gym.html`.
 3. (Optional) WHOOP: Client ID in `health.html` + the two env vars in Vercel.
 4. Change the password in `lock.js`. Done.
