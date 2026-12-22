@@ -266,9 +266,6 @@ body.pl-lock { overflow:hidden; }
   <div class="sec"><span class="sec-t">Today's Quests</span><span class="sec-m" id="todayMeta"></span></div>
   <div id="today"></div>
 
-  <!-- your Elements habits, the same component as on the Hub -->
-  <div id="plElements"></div>
-
   <!-- 2 — weekly board -->
   <div class="sec">
     <span class="sec-t">Weekly Board</span>
@@ -597,6 +594,10 @@ body.pl-lock { overflow:hidden; }
       .map(function (t) { return { t: t, why: why(t) }; });
   }
 
+  function elementRows() {
+    return window.QuestUI ? window.QuestUI.elementRows() : { html: '', done: 0, total: 0 };
+  }
+
   function renderToday() {
     var d = today(), el = $('today');
     if (examOn()) {
@@ -604,7 +605,7 @@ body.pl-lock { overflow:hidden; }
       $('todayMeta').textContent = ex.filter(function (t) { return doneOf(t, d); }).length + ' / ' + ex.length + ' · Exam Week';
       el.innerHTML = note(ic('book', 14) + ' <b>Exam Week.</b> The plan is hidden until you switch this off. ' +
         'One clip a day keeps the contract warm, and one study block does the real work.', 'exam') +
-        ex.map(function (t) { return taskRow(t, d, 'exam'); }).join('');
+        ex.map(function (t) { return taskRow(t, d, 'exam'); }).join('') + elementRows().html;
       return;
     }
     var ids = todayIds(), list = ids.map(taskOf), vis = list.filter(visible);
@@ -616,7 +617,9 @@ body.pl-lock { overflow:hidden; }
       var hid = list.length - vis.length;
       html += note('<b>Low-energy day.</b> Only light tasks are showing.' + (hid ? ' ' + hid + ' heavier one' + (hid === 1 ? ' is' : 's are') + ' hidden here, not dropped.' : ''));
     }
-    html += vis.length ? vis.map(function (t) { return taskRow(t, d, 'today'); }).join('')
+    // Then everything listed on the Elements page: daily, no XP of its own.
+    var er = elementRows();
+    html += vis.length || er.total ? vis.map(function (t) { return taskRow(t, d, 'today'); }).join('') + er.html
       : '<div class="card empty">' + (list.length
           ? 'Nothing light on today’s list. Pick a light task below, or rest. Rest still counts.'
           : 'No must-dos yet. Pick up to five, the few that make today a win. Unfinished ones carry to tomorrow.') + '</div>';
@@ -1313,7 +1316,6 @@ body.pl-lock { overflow:hidden; }
       renderReview();
       renderHistory();
     });
-    if (elQ) elQ.redraw();   // today's quests feed the element verdict
   }
 
   // ---------------------------------------------------------------
@@ -1351,6 +1353,8 @@ body.pl-lock { overflow:hidden; }
   // ---------------------------------------------------------------
   document.addEventListener('click', function (e) {
     if (e.target === $('modalBg')) { closeModal(); return; }
+    // Elements entries on today's list (shared rows from quest-ui.js).
+    if (window.QuestUI && window.QuestUI.clickElement(e, {}, renderToday)) return;
     var pick = e.target.closest('.seg button, .swatches button');
     if (pick) {
       Array.prototype.forEach.call(pick.parentNode.children, function (b) { b.classList.toggle('on', b === pick); });
@@ -1474,8 +1478,7 @@ body.pl-lock { overflow:hidden; }
 
   render();
 
-  // Element habits: ticked here or on the Elements page, no XP of their own.
-  var elQ = window.QuestUI ? window.QuestUI.mountElements('plElements') : null;
+
 
   document.addEventListener('DOMContentLoaded', function () {
     if (typeof initCloudSync !== 'function') return;
@@ -1500,7 +1503,7 @@ body.pl-lock { overflow:hidden; }
     initCloudSync({
       appKey: 'elements',
       syncedKeys: ['elements:v1'],
-      onApplied: function () { if (elQ && !UI.isTyping() && !modalCtx) elQ.redraw(); }
+      onApplied: function () { if (!UI.isTyping() && !modalCtx) renderToday(); }
     });
   });
 })();

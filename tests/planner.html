@@ -56,7 +56,6 @@ function open(page, width) {
     chk('no Time Split or 4-Week Roadmap', !q('#split') && !q('#roadmap') && !q('[data-split]') && !q('[data-rm]'));
     chk('weekly board has 7 days x 3 blocks', qa('.pl-col').length === 7 && qa('.pl-cell').length === 21);
     chk('no Daily Quests board in the War Room', !q('#plDaily') && !q('[data-dq]'));
-    chk('element habits block mounted', !!q('#plElements'));
     chk('log fields include $ approved earnings', !!q('[data-keep="log|clip|earned"]'));
 
     // ---- today's cap of five, and the swap question on the sixth

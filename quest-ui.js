@@ -1,18 +1,17 @@
 // =============================================================
 // ICIS — shared quest UI.
 //
-// Two lists, rendered the same way wherever they appear:
+// TODAY'S QUESTS is one list made of two sources:
 //
-//   TODAY'S QUESTS  up to five you picked in the War Room (planner.html),
-//                   through planner-core.js. Unfinished ones carry over,
-//                   and keeping all of them is what moves the streak.
-//                   Each one shows the element it feeds.
+//   - up to five you picked in the War Room (planner.html), through
+//     planner-core.js. Unfinished ones carry over, keeping all of them is
+//     what moves the streak, and each shows the element it feeds.
+//   - everything you listed on the Elements page (elements.html), through
+//     elements-core.js: daily, ticked here or there, no XP of its own.
 //
-//   ELEMENT HABITS  your lists from the Elements page (elements.html),
-//                   through elements-core.js, ticked here too.
-//
-// Both feed the Elements radar. The Hub mounts the two together; the War
-// Room draws its own Today's Quests and mounts only the element habits.
+// Both feed the Elements radar; the Elements page is where the balance is
+// read. The Hub draws the whole list here; the War Room draws its own
+// picks and mounts only the Elements entries under them.
 // (The engine-picked Daily Quests were retired on 2026-12-23.)
 // =============================================================
 (function () {
@@ -51,20 +50,10 @@
 .chip.el { display:inline-flex; align-items:center; gap:4px; color:var(--c); border-color:color-mix(in srgb, var(--c) 45%, transparent); }
 .chip.el svg { flex:none; }
 
-/* Element habits: the Elements page's lists, under Today's Quests */
-.qel-h { display:flex; align-items:baseline; justify-content:space-between; gap:6px 12px; flex-wrap:wrap; margin:16px 0 8px; }
-.qel-t { font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-2); }
-.qel-t a { color:inherit; text-decoration:none; }
-.qel-t a:hover { color:var(--gold); }
-.qel-v { font-size:11px; color:var(--text-3); }
-.q.qel { padding:10px 14px; align-items:center; }
+/* Today's Quests entries that come from the Elements page */
 .q.qel .q-lore { display:flex; align-items:center; gap:5px; color:var(--c); }
 .q.qel .q-lore svg { flex:none; }
-.q.qel .q-t { font-size:13px; font-weight:600; margin-top:1px; }
 .q.qel .q-box { border-color:var(--c); }
-.q.qel .q-box.on { background:var(--c); border-color:var(--c); color:#0B0E1A; }
-.q.qel.done { border-color:var(--line); background:var(--panel); }
-.q.qel.done .q-t { color:var(--text-3); }
 `;
 
   function injectCss() {
@@ -83,24 +72,19 @@
   }
 
   // ---------------------------------------------------------------
-  // ELEMENT HABITS — your Elements lists, ticked here or on their page.
-  // Read and ticked through elements-core.js: the same items and ticks
-  // as elements.html, so the radar there moves with what you tick here.
+  // ELEMENTS ENTRIES — what you listed on the Elements page, shown as
+  // Today's Quests rows. Read and ticked through elements-core.js: the
+  // same items and ticks as elements.html, so its radar moves with them.
   // ---------------------------------------------------------------
-  function elementsHtml() {
+  function elementRows() {
+    injectCss();   // the War Room uses these rows without mounting anything
     var EC = window.ElementsCore;
-    if (!EC) return '';
-    var s = EC.read(), items = EC.ordered(s);
-    var r = EC.verdict(s, EC.scores(s)), c = EC.counts(s);
-    if (!items.length) {
-      return '<div class="qsec-note" style="margin-top:14px">' + EC.symSvg('fire', 13) + ' Add habits for Fire, Air, Water and Earth ' +
-        'on the <a href="elements.html">Elements</a> page and they join today’s list here.' +
-        (c.total ? ' Today: ' + UI.esc(r.v) : '') + '</div>';
-    }
-    var t = EC.ticks(s), done = items.filter(function (it) { return t[it.id]; }).length;
-    return '<div class="qel-h"><span class="qel-t"><a href="elements.html">Element habits · ' + done + '/' + items.length + '</a></span>' +
-        '<span class="qel-v">' + UI.esc(r.v) + '</span></div>' +
-      items.map(function (it) {
+    if (!EC) return { html: '', done: 0, total: 0 };
+    var s = EC.read(), items = EC.ordered(s), t = EC.ticks(s);
+    return {
+      total: items.length,
+      done: items.filter(function (it) { return t[it.id]; }).length,
+      html: items.map(function (it) {
         var d = EC.EL[it.el], on = !!t[it.id];
         return '<div class="q qel' + (on ? ' done' : '') + '" style="--c:' + d.hex + '">' +
           '<button class="q-box' + (on ? ' on' : '') + '" data-ek="' + UI.esc(it.id) + '" aria-pressed="' + on + '" ' +
@@ -108,31 +92,32 @@
           '<div class="q-b"><div class="q-lore">' + EC.symSvg(it.el, 13) + d.name + '</div>' +
             '<div class="q-t">' + UI.esc(it.text) + '</div></div>' +
         '</div>';
-      }).join('');
+      }).join('')
+    };
+  }
+  // Tick an Elements entry from a click inside `root`. Returns true if handled.
+  function clickElement(e, opts, redraw) {
+    var ek = e.target.closest('[data-ek]'), EC = window.ElementsCore;
+    if (!ek || !EC) return false;
+    var s = EC.read(), id = ek.getAttribute('data-ek');
+    var item = s.items.filter(function (x) { return x.id === id; })[0];
+    if (!item) return true;
+    if (EC.toggle(s, id)) UI.toast('check', EC.EL[item.el].name, item.text, 'Elements');
+    EC.write(s);
+    redraw();
+    if (opts.onChange) opts.onChange();
+    return true;
   }
 
+  // The War Room draws its own picks; this adds the Elements entries under them.
   function mountElements(elOrId, opts) {
     injectCss();
     opts = opts || {};
     var el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
     if (!el || !window.ElementsCore) return;
-    function draw() { el.innerHTML = elementsHtml(); }
-    el.addEventListener('click', function (e) {
-      var ek = e.target.closest('[data-ek]');
-      if (!ek) return;
-      var EC = window.ElementsCore, s = EC.read(), id = ek.getAttribute('data-ek');
-      var item = s.items.filter(function (x) { return x.id === id; })[0];
-      if (!item) return;
-      var on = EC.toggle(s, id);
-      EC.write(s);
-      if (on) UI.toast('check', EC.EL[item.el].name, item.text, EC.verdict(s, EC.scores(s)).v);
-      draw();
-      if (opts.onChange) opts.onChange();
-    });
-    // The Elements page, or the War Room, in another tab.
-    window.addEventListener('storage', function (e) {
-      if (e.key === window.ElementsCore.KEY || (window.PlannerCore && e.key === window.PlannerCore.KEY)) draw();
-    });
+    function draw() { el.innerHTML = elementRows().html; }
+    el.addEventListener('click', function (e) { clickElement(e, opts, draw); });
+    window.addEventListener('storage', function (e) { if (e.key === window.ElementsCore.KEY) draw(); });
     draw();
     return { redraw: draw };
   }
@@ -140,8 +125,8 @@
   // ---------------------------------------------------------------
   // TODAY'S QUESTS — picked by you in the War Room (planner.html).
   // Read and ticked through planner-core.js, so this list is the War
-  // Room's list: same items, same carry-over, same XP. The element
-  // habits sit underneath, in the same section.
+  // Room's list: same items, same carry-over, same XP, followed by the
+  // Elements entries.
   // ---------------------------------------------------------------
   function mountPlanner(elOrId, opts) {
     injectCss();
@@ -157,12 +142,10 @@
       '</div>' +
       '<div class="qsec-note" style="margin:-6px 0 10px">Picked by you in the <a href="planner.html">War Room</a>. ' +
         'Unfinished ones carry to tomorrow.</div>' +
-      '<div data-pllist></div>' +
-      '<div data-eklist></div>';
+      '<div data-pllist></div>';
 
     var listEl = el.querySelector('[data-pllist]');
     var metaEl = el.querySelector('[data-plmeta]');
-    var elems = mountElements(el.querySelector('[data-eklist]'), opts);
 
     function row(it) {
       var t = it.task;
@@ -185,26 +168,25 @@
       '</div>';
     }
 
-    function drawList() {
-      var s = PC.read();
-      if (!s) {
-        metaEl.textContent = '';
-        listEl.innerHTML = '<div class="empty">Nothing planned yet. <a href="planner.html">Plan today in the War Room</a>.</div>';
-        return;
-      }
-      if (PC.roll(s)) PC.write(s);
-      var v = PC.view(s);
-      metaEl.textContent = v.done + ' / ' + v.total + (v.exam ? ' · Exam Week' : '');
+    function draw() {
+      var s = PC.read(), er = elementRows();
+      if (s && PC.roll(s)) PC.write(s);
+      var v = s ? PC.view(s) : { items: [], done: 0, total: 0, exam: false, low: false, hidden: 0 };
+      metaEl.textContent = (v.done + er.done) + ' / ' + (v.total + er.total) + (v.exam ? ' · Exam Week' : '');
       var note = v.low && v.hidden
         ? '<div class="qsec-note" style="margin:0 0 8px">Low-energy day: ' + v.hidden + ' heavier one' +
           (v.hidden === 1 ? ' is' : 's are') + ' hidden, not dropped.</div>' : '';
-      listEl.innerHTML = note + (v.items.length ? v.items.map(row).join('')
-        : '<div class="empty">' + (v.total ? 'Nothing light on today’s list.'
-          : 'No must-dos picked for today. <a href="planner.html">Pick up to five in the War Room</a>.') + '</div>');
+      var empty = '';
+      if (!v.items.length && !er.total) {
+        empty = '<div class="empty">' + (v.total ? 'Nothing light on today’s list.'
+          : 'No must-dos picked for today. <a href="planner.html">Pick up to five in the War Room</a>' +
+            ' or add some on the <a href="elements.html">Elements</a> page.') + '</div>';
+      }
+      listEl.innerHTML = note + v.items.map(row).join('') + er.html + empty;
     }
-    function draw() { drawList(); if (elems) elems.redraw(); }
 
     el.addEventListener('click', function (e) {
+      if (clickElement(e, opts, draw)) return;
       var box = e.target.closest('[data-pl]');
       if (!box) return;
       var s = PC.read();
@@ -217,11 +199,13 @@
         var ln = PC.lineOf(s, t.line);
         UI.toast('check', 'Quest complete', t.title, '+' + (PC.XP_FOR[t.energy] || 0) + ' XP' + (ln ? ' · ' + ln.name : ''));
       }
-      draw();   // the element verdict moves with the quest
+      draw();
       if (opts.onChange) opts.onChange();
     });
-    // The War Room in another tab.
-    window.addEventListener('storage', function (e) { if (e.key === PC.KEY) drawList(); });
+    // The War Room or the Elements page in another tab.
+    window.addEventListener('storage', function (e) {
+      if (e.key === PC.KEY || (window.ElementsCore && e.key === window.ElementsCore.KEY)) draw();
+    });
 
     draw();
     return { redraw: draw };
@@ -230,6 +214,8 @@
   window.QuestUI = {
     mountPlanner: mountPlanner,
     mountElements: mountElements,
+    elementRows: elementRows,
+    clickElement: clickElement,
     elementChip: elementChip,
     CSS: CSS
   };

@@ -23,6 +23,7 @@ var L = [];
 function chk(label, ok, extra) { L.push((ok ? 'PASS ' : 'FAIL ') + label + (extra ? '  ' + extra : '')); return ok; }
 function eq(label, a, b) { return chk(label + ' = ' + a, String(a) === String(b), String(a) === String(b) ? '' : 'expected ' + b); }
 var GS = window.GameState;
+function wasOnCount() { var d = data(); var t = (d.days || {})[GS.todayKey()] || {}; return d.items.filter(function (it) { return t[it.id]; }).length; }
 function data() { return JSON.parse(localStorage.getItem('elements:v1') || 'null'); }
 function open(page, width) {
   return new Promise(function (resolve) {
@@ -106,17 +107,18 @@ function open(page, width) {
     chk('  showing today’s count', tile && /\d+\/3 today/.test(tile.textContent), tile && tile.textContent);
     f3.remove();
 
-    // ---- Element habits sit under Today's Quests on the Hub and the War Room
+    // ---- Elements entries are Today's Quests rows on the Hub and in the War Room
     var f4 = await open('../index.html', 390), w4 = f4.contentWindow, d4 = w4.document;
     chk('the Hub has no Daily Quests board', !d4.getElementById('dailyQuests') && !d4.querySelector('[data-dq]'));
-    var rows = d4.querySelectorAll('#plannerQuests [data-eklist] .q.qel');
-    eq('Hub Today’s Quests list every element habit', rows.length, 3);
+    var rows = d4.querySelectorAll('#plannerQuests [data-pllist] .q.qel');
+    eq('Hub Today’s Quests list every Elements entry', rows.length, 3);
+    chk('  with no separate Element habits block', !d4.querySelector('.qel-h, [data-eklist]'));
+    eq('  and the count includes them', d4.querySelector('#plannerQuests [data-plmeta]').textContent.trim(), (wasOnCount()) + ' / 3');
     var firstId = rows[0].querySelector('[data-ek]').getAttribute('data-ek');
     var wasOn = !!(data().days[GS.todayKey()] || {})[firstId];
     rows[0].querySelector('[data-ek]').click();
     eq('ticking on the Hub writes the Elements data', !!(data().days[GS.todayKey()] || {})[firstId], !wasOn);
     chk('  and the row redraws', d4.querySelector('#plannerQuests [data-ek="' + firstId + '"]').classList.contains('on') === !wasOn);
-    chk('  the header carries today’s verdict', /\d+\/3/.test(d4.querySelector('#plannerQuests .qel-t').textContent));
     f4.remove();
     var f5 = await open('../elements.html', 1100), d5 = f5.contentWindow.document;
     eq('the Elements page shows the Hub’s tick', d5.querySelector('.it-box[data-id="' + firstId + '"]').getAttribute('aria-pressed'), String(!wasOn));
@@ -124,7 +126,8 @@ function open(page, width) {
 
     // ---- War Room quests carry an element and feed the radar
     var f6 = await open('../planner.html', 1100), w6 = f6.contentWindow, d6 = w6.document;
-    eq('the War Room lists the element habits too', d6.querySelectorAll('#plElements .q.qel').length, 3);
+    eq('the War Room’s today list has the Elements entries', d6.querySelectorAll('#today .q.qel').length, 3);
+    chk('  and no separate block', !d6.getElementById('plElements'));
     chk('starter tasks show their element', /Fire/.test(d6.querySelector('.pl-line .pl-task .chip.el').textContent));
     d6.querySelector('.pl-line [data-act="today-add"]').click();   // clip_post: a Fire quest
     var plan = JSON.parse(localStorage.getItem('planner:v1'));
@@ -166,8 +169,8 @@ function open(page, width) {
     var keep = localStorage.getItem('elements:v1');
     localStorage.removeItem('elements:v1');
     var f7 = await open('../index.html', 390), d7 = f7.contentWindow.document;
-    chk('empty lists: Today’s Quests links to the Elements page',
-      !d7.querySelector('#plannerQuests .q.qel') && !!d7.querySelector('#plannerQuests [data-eklist] a[href="elements.html"]'));
+    chk('empty lists: no Elements rows, the War Room quest still shows',
+      !d7.querySelector('#plannerQuests .q.qel') && d7.querySelectorAll('#plannerQuests [data-pl]').length === 1);
     eq('  and writes nothing', localStorage.getItem('elements:v1'), 'null');
     f7.remove();
     localStorage.setItem('elements:v1', keep);
