@@ -2,8 +2,12 @@
 // ICIS — the Four Elements framework, shared.
 //
 // The Elements page (elements.html) owns `elements:v1`, but its lists
-// also show inside Daily Quests on the Hub and the War Room, so the
+// also show under Today's Quests on the Hub and the War Room, so the
 // definitions, storage and tick rules live here, used by all three.
+//
+// The radar counts two things per element: your own list for it, and
+// today's War Room quests tagged with it (see PlannerCore.elementOf).
+// The quests are only read here; they are ticked through planner-core.
 //
 //   items: [{ id, el, text }]               your list for each element
 //   days:  { 'YYYY-MM-DD': { id: true } }   what was ticked that day
@@ -77,13 +81,36 @@
     CARD_ORDER.forEach(function (e) { out = out.concat(itemsOf(s, e)); });
     return out;
   }
-  function scores(s, day) {
-    var t = ticks(s, day), out = {};
+  // Today's War Room quests that carry an element, as read-only units.
+  function plannerUnits() {
+    var PC = window.PlannerCore, ps = PC && PC.read();
+    if (!ps) return [];
+    var d = GS.todayKey();
+    var list = PC.examOn(ps) ? PC.examTasks(ps) : PC.todayIds(ps).map(function (id) { return PC.taskOf(ps, id); });
+    return list.filter(Boolean).map(function (t) {
+      return { id: t.id, el: PC.elementOf(t), text: t.title, done: !!PC.doneOf(ps, t, d), src: 'planner' };
+    }).filter(function (u) { return u.el; });
+  }
+  // Everything that feeds each element today: { fire: [{ id, text, done, src }], … }
+  function units(s) {
+    var t = ticks(s), out = {};
     ORDER.forEach(function (e) {
-      var list = itemsOf(s, e);
-      out[e] = list.length ? list.filter(function (it) { return t[it.id]; }).length / list.length : 0;
+      out[e] = itemsOf(s, e).map(function (it) { return { id: it.id, el: e, text: it.text, done: !!t[it.id], src: 'list' }; });
+    });
+    plannerUnits().forEach(function (u) { out[u.el].push(u); });
+    return out;
+  }
+  function scores(s) {
+    var u = units(s), out = {};
+    ORDER.forEach(function (e) {
+      out[e] = u[e].length ? u[e].filter(function (x) { return x.done; }).length / u[e].length : 0;
     });
     return out;
+  }
+  function counts(s) {
+    var u = units(s), done = 0, total = 0;
+    ORDER.forEach(function (e) { total += u[e].length; done += u[e].filter(function (x) { return x.done; }).length; });
+    return { done: done, total: total };
   }
   // Tick or untick for today. Returns true when it is now ticked.
   function toggle(s, id) {
@@ -95,11 +122,12 @@
 
   // The day's reading of the map: { v: headline, sub: advice }.
   function verdict(s, sc) {
-    var listed = ORDER.filter(function (e) { return itemsOf(s, e).length; });
-    var empty = ORDER.filter(function (e) { return !itemsOf(s, e).length; });
+    var u = units(s);
+    var listed = ORDER.filter(function (e) { return u[e].length; });
+    var empty = ORDER.filter(function (e) { return !u[e].length; });
     if (!listed.length) {
       return { v: 'Your map is empty.',
-               sub: 'Add a few things under each element. Ticking them off draws today’s shape.' };
+               sub: 'Add a few things under each element, or tag today’s quests with one. Ticking them off draws today’s shape.' };
     }
     // Only elements with something listed can be weighed against each other.
     var vals = listed.map(function (e) { return sc[e]; });
@@ -125,7 +153,7 @@
     }
     if (empty.length) {
       sub += ' (' + empty.map(function (e) { return EL[e].name; }).join(', ') + ' ' +
-        (empty.length === 1 ? 'has' : 'have') + ' nothing listed yet.)';
+        (empty.length === 1 ? 'has' : 'have') + ' nothing for today yet.)';
     }
     return { v: v, sub: sub, top: top, low: low };
   }
@@ -149,7 +177,7 @@
   window.ElementsCore = {
     KEY: KEY, ORDER: ORDER, CARD_ORDER: CARD_ORDER, EL: EL,
     read: read, write: write, uid: uid,
-    ticks: ticks, itemsOf: itemsOf, ordered: ordered, scores: scores, toggle: toggle,
+    ticks: ticks, itemsOf: itemsOf, ordered: ordered, units: units, scores: scores, counts: counts, toggle: toggle,
     verdict: verdict, symbol: symbol, symSvg: symSvg
   };
 })();

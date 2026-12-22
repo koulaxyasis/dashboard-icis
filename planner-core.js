@@ -2,7 +2,7 @@
 // ICIS — the Planner's Today's Quests, shared.
 //
 // The War Room (planner.html) owns `planner:v1`, but its Today's Quests
-// also show on the Hub next to the Daily Quests.
+// also show on the Hub, and count toward the Elements radar.
 // Everything that decides what is on today's list, and what ticking one
 // off means, lives here so the three surfaces can never disagree.
 //
@@ -71,6 +71,27 @@
         exam: true, block: 'evening', note: 'Keeps the contract warm. Nothing more.' }
     ];
   }
+  // ---------------------------------------------------------------
+  // Elements. A task carries `el` ('fire' | 'air' | 'water' | 'earth',
+  // or '' for none) once it has been saved through the task editor.
+  // Until then the starter tasks read the element they were written
+  // for; anything else counts for no element. Read-only: no writes.
+  // ---------------------------------------------------------------
+  var ELEMENTS = ['fire', 'air', 'water', 'earth'];
+  var STARTER_EL = {
+    clip_post: 'fire', clip_nofyp: 'water', clip_hooks: 'air', clip_drop: 'earth', clip_payout: 'earth',
+    des_learn: 'air', des_case_landing: 'fire', des_case_social: 'fire', des_case_report: 'fire',
+    des_profiles: 'earth', des_pitches: 'fire',
+    fin_inco_summary: 'fire', fin_inco_model: 'fire', fin_fpa_bva: 'fire', fin_fpa_forecast: 'fire',
+    fin_linkedin: 'earth', fin_breakdown: 'fire', fin_apply: 'fire',
+    exam_study: 'air', exam_clip: 'fire'
+  };
+  function elementOf(t) {
+    if (!t) return null;
+    if (typeof t.el === 'string') return ELEMENTS.indexOf(t.el) !== -1 ? t.el : null;
+    return STARTER_EL[t.id] || null;
+  }
+
   function taskOf(s, id) {
     for (var i = 0; i < s.tasks.length; i++) if (s.tasks[i].id === id) return s.tasks[i];
     return examTasks(s).filter(function (x) { return x.id === id; })[0] || null;
@@ -202,7 +223,7 @@
     read: read, write: write,
     lineOf: lineOf, taskOf: taskOf, examTasks: examTasks, peak: peak, blockForTime: blockForTime,
     examOn: examOn, lowOn: lowOn, visible: visible,
-    periodOf: periodOf, doneOf: doneOf, setDone: setDone,
+    periodOf: periodOf, doneOf: doneOf, setDone: setDone, elementOf: elementOf,
     todayIds: todayIds, roll: roll, ensure: ensure, pullBoard: pullBoard, carried: carried, stamp: stamp,
     view: view, toggle: toggle
   };

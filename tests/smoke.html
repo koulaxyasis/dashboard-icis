@@ -35,9 +35,9 @@ var GS = window.GameState, QE = window.QuestEngine, HA = window.HeroArt;
 // Containers that MUST have content. If a page's script throws mid-render
 // these stay empty, which is the signal we key on.
 var PAGES = {
-  '../index.html':        ['bName','story','dailyQuests','plannerQuests','world','camp','social','reward'],
+  '../index.html':        ['bName','story','plannerQuests','world','camp','social','reward'],
   '../career.html':       ['mission','chapters','skills'],
-  '../planner.html':      ['today','plDaily','board','lines','review'],
+  '../planner.html':      ['today','plElements','board','lines','review'],
   '../elements.html':     ['radar','verdict','bars','els'],
   '../tavern.html':       ['plans','people','suggestions','memories','stXp'],
   '../character.html':    ['bName','oLv','oShield','oQuests','oNext','oDisc'],
@@ -52,7 +52,6 @@ var NO_NAV = { '../finance.html': true };
 var WIDTHS = [320, 390, 768, 1100];   // phone → desktop
 
 var baseline = null;   // what every page's HUD must agree with
-var dailySeen = {};    // page -> the daily quest titles it rendered
 
 function snapshot() {
   GS.reload();
@@ -60,7 +59,8 @@ function snapshot() {
   return {
     xp: t.totalXp, level: t.level, score: t.score,
     streak: GS.streakInfo().count,
-    board: QE.todayView().list.map(function(q){return q.id;}).join(','),
+    // Daily Quests are retired: no page may deal a board any more.
+    board: (function(q){ return q ? (q.date || '') + ':' + (q.list || []).map(function(x){return x.id;}).join(',') : ''; })(GS.get().quests),
     equipment: JSON.stringify(GS.get().player.equipment),
     customs: (GS.get().questCustom||[]).map(function(q){return q.id;}).join(',')
   };
@@ -122,13 +122,8 @@ function probe(page, ids) {
               'body=' + bodyStreak.textContent.trim() + ' expected ' + baseline.streak);
         }
 
-        // 4. the shared daily board: record what this page showed
-        var dq = d.getElementById('dailyQuests') || d.getElementById('plDaily');
-        if (dq) {
-          dailySeen[page] = Array.prototype.map.call(
-            dq.querySelectorAll('[data-dqlist] .q-t'), function (n) { return n.textContent.trim(); }).join(' | ');
-          chk(page + ' :: daily board rendered', !!dailySeen[page], dailySeen[page] || 'empty');
-        }
+        // 4. the retired Daily Quests board shows nowhere
+        chk(page + ' :: no Daily Quests board', !d.querySelector('[data-dqlist], [data-dq], #dailyQuests, #plDaily'));
 
         // 5. an ordinary load must never re-announce progress
         chk(page + ' :: no level-up overlay on ordinary load', !d.querySelector('.lvlup'));
@@ -195,14 +190,6 @@ function probe(page, ids) {
   eq('second pass :: streak still unchanged', after2.streak, baseline.streak);
   eq('second pass :: board still unchanged', after2.board, baseline.board);
 
-  // ---- the Hub and the War Room must show the SAME daily quests --------
-  var hubDaily = dailySeen['../index.html'];
-  var boardDaily = dailySeen['../planner.html'];
-  chk('Hub rendered the daily board', !!hubDaily, hubDaily || '');
-  chk('War Room rendered the daily board', !!boardDaily, boardDaily || '');
-  eq('Hub and War Room show the same five daily quests', boardDaily, hubDaily);
-  eq('daily board matches the engine',
-     hubDaily, QE.todayView().list.map(function (q) { return q.practicalTitle; }).join(' | '));
 
   // ---- a real level-up must announce exactly ONCE ----------------------
   // Loads index.html and reports whether the level-up overlay appeared.

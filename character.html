@@ -15,6 +15,7 @@
 <script src="quest-engine.js"></script>
 <script src="hero-art.js"></script>
 <script src="ui-kit.js"></script>
+<script src="planner-core.js"></script>
 <style>
 .banner { padding:18px; border-color:rgba(233,190,110,.22);
   background:radial-gradient(circle at 90% 0%, rgba(233,190,110,.13), transparent 58%), var(--panel); }
@@ -73,13 +74,6 @@
 .cos-b.on { border-color:rgba(233,190,110,.5); color:var(--gold); background:rgba(233,190,110,.1); }
 .cos-b[disabled] { opacity:.35; cursor:not-allowed; }
 
-.qlib { max-height:460px; overflow-y:auto; }
-.ql { display:flex; align-items:center; gap:10px; padding:9px 12px; border-bottom:1px solid rgba(255,255,255,.05); }
-.ql:last-child { border-bottom:0; }
-.ql-b { flex:1; min-width:0; }
-.ql-t { font-size:12.5px; font-weight:600; color:var(--text); }
-.ql-s { font-size:10.5px; color:var(--text-3); margin-top:2px; }
-.ql.off { opacity:.42; }
 .toggle { border:1px solid var(--line); background:transparent; color:var(--text-3); border-radius:8px;
   padding:5px 9px; font:inherit; font-size:10.5px; font-weight:700; cursor:pointer; flex:none; }
 .toggle.on { border-color:rgba(107,227,164,.5); color:var(--ok); }
@@ -123,7 +117,6 @@
   <div class="tabs" id="tabs">
     <button class="tab on" data-tab="overview">Overview</button>
     <button class="tab" data-tab="disciplines">Disciplines</button>
-    <button class="tab" data-tab="quests">Quests</button>
     <button class="tab" data-tab="achievements">Achievements</button>
     <button class="tab" data-tab="chronicle">Chronicle</button>
     <button class="tab" data-tab="settings">Settings</button>
@@ -141,7 +134,7 @@
     <div class="sec"><span class="sec-t">Streak &amp; Shields</span><span class="sec-m" id="oShMeta"></span></div>
     <section class="card pad" id="oShield"></section>
 
-    <div class="sec"><span class="sec-t">Today</span><span class="sec-m" id="oQMeta"></span></div>
+    <div class="sec"><span class="sec-t">Today's Quests</span><span class="sec-m" id="oQMeta"></span></div>
     <div id="oQuests"></div>
 
     <div class="sec"><span class="sec-t">Next Up</span><span class="sec-m">closest to unlocking</span></div>
@@ -157,17 +150,6 @@
     <div class="grid auto" id="dList"></div>
     <div class="sec"><span class="sec-t">Career Skills</span><span class="sec-m">from the Career Guild</span></div>
     <div class="grid auto" id="dSkills"></div>
-  </div>
-
-  <!-- ===== QUESTS ===== -->
-  <div class="panel" id="p-quests">
-    <div class="sec" style="margin-top:14px"><span class="sec-t">Tomorrow's Preview</span><span class="sec-m">no XP awarded</span></div>
-    <div id="qPreview"></div>
-    <div class="sec"><span class="sec-t">Quest Library</span>
-</div>
-    <div class="filterbar" id="qlFilter"></div>
-    <section class="card qlib" id="qlList"></section>
-    <div class="sub" id="qlMeta" style="margin-top:7px"></div>
   </div>
 
   <!-- ===== ACHIEVEMENTS ===== -->
@@ -253,6 +235,8 @@
       if (cat === 'career') careerQuests++;
       if (cat === 'social') socialQuests++;
     });
+    // Today's Quests kept, day by day (the Daily Quests above are history).
+    Object.keys(s.planArchive || {}).forEach(function (d) { questsDone += Number(s.planArchive[d].d) || 0; });
     var chaptersDone = CD.CHAPTERS.filter(function (c) { return CD.chapterProgress(s, c).complete; }).length;
     var projects = GS.readJSON('pm:projects', []) || [];
     var bossesSlain = (Array.isArray(projects) ? projects : []).filter(function (p) { return p && p.status === 'done'; }).length;
@@ -364,18 +348,20 @@
     $('oStreak').textContent = GS.streakInfo().count;
     renderShield();
 
-    // Only three quests here — the full board lives on the hub.
-    var v = QE.todayView();
-    var show = v.list.filter(function (q) { return !q.done; }).slice(0, 3);
-    if (!show.length) show = v.list.slice(0, 3);
-    $('oQuests').innerHTML = show.map(function (q) {
+    // Today's Quests from the War Room, read only. Three here; the full
+    // list lives on the Hub and in the War Room.
+    var PC = window.PlannerCore, ps = PC && PC.read();
+    var v = ps ? PC.view(ps) : { items: [], done: 0, total: 0 };
+    var show = v.items.filter(function (it) { return !it.done; }).slice(0, 3);
+    if (!show.length) show = v.items.slice(0, 3);
+    $('oQuests').innerHTML = show.map(function (it) {
       return '<div class="card ch-row">' +
-        '<span style="color:' + (q.done ? 'var(--ok)' : 'var(--gold)') + '">' +
-          UI.icon(q.done ? 'check' : 'quest', 16) + '</span>' +
-        '<span class="ch-t"><strong style="color:var(--text)">' + UI.esc(q.practicalTitle) + '</strong>' +
-          '<div style="font-size:11px;color:var(--text-3)">' + UI.esc(q.loreTitle) + '</div></span>' +
-        '<span class="ch-x">+' + q.xp + '</span></div>';
-    }).join('') || '<div class="card empty">No quests today.</div>';
+        '<span style="color:' + (it.done ? 'var(--ok)' : 'var(--gold)') + '">' +
+          UI.icon(it.done ? 'check' : 'quest', 16) + '</span>' +
+        '<span class="ch-t"><strong style="color:var(--text)">' + UI.esc(it.task.title) + '</strong>' +
+          '<div style="font-size:11px;color:var(--text-3)">' + UI.esc(it.line ? it.line.name : 'War Room') + '</div></span>' +
+        '<span class="ch-x">+' + it.xp + '</span></div>';
+    }).join('') || '<div class="card empty">No quests picked today. <a href="planner.html" style="color:var(--gold)">Plan in the War Room</a>.</div>';
     $('oQMeta').textContent = v.done + '/' + v.total + ' complete';
 
     // Nearest achievement + next cosmetic unlock.
@@ -416,44 +402,6 @@
       '</div>' + UI.bar(sk.pct, sk.color) +
       '<div class="disc-foot"><span>' + UI.fmt(sk.xp) + ' XP</span><span>' + sk.into + '/' + sk.need + '</span></div></div>';
     }).join('');
-  }
-
-  /* ---------------- quests tab ---------------- */
-  var qlCat = 'all';
-  function renderQuests() {
-    var pv = QE.preview();
-    $('qPreview').innerHTML = '<div class="card pad">' +
-      '<div class="sub" style="margin-bottom:9px">' + UI.esc(pv.date) + ' — a look ahead. Nothing here is locked in or scored.</div>' +
-      pv.list.map(function (e) {
-        var tpl = QL.byId[e.id];
-        if (!tpl) return '';
-        return '<div class="ch-row"><span style="color:var(--gold)">' + UI.icon('quest', 15) + '</span>' +
-          '<span class="ch-t"><strong style="color:var(--text)">' + UI.esc(tpl.practicalTitle) + '</strong>' +
-          '<div style="font-size:11px;color:var(--text-3)">' + UI.esc(tpl.loreTitle) + ' · ' + UI.esc(e.slot) + '</div></span>' +
-          '<span class="ch-x">+' + tpl.xp + '</span></div>';
-      }).join('') + '</div>';
-
-    var lib = QE.library();
-    var cats = ['all'].concat(QL.categories);
-    $('qlFilter').innerHTML = cats.map(function (c) {
-      var n = c === 'all' ? lib.length : lib.filter(function (q) { return q.category === c; }).length;
-      return '<button class="cos-b' + (qlCat === c ? ' on' : '') + '" data-cat="' + c + '">' +
-        UI.esc(c) + ' ' + n + '</button>';
-    }).join('');
-
-    var shown = lib.filter(function (q) { return qlCat === 'all' || q.category === qlCat; });
-    $('qlList').innerHTML = shown.map(function (q) {
-      return '<div class="ql' + (q.active ? '' : ' off') + '">' +
-        '<div class="ql-b"><div class="ql-t">' + UI.esc(q.practicalTitle) + '</div>' +
-        '<div class="ql-s">' + UI.esc(q.loreTitle) + ' · ' + UI.esc(q.category) +
-          ' · ' + UI.esc(q.difficulty) + ' · ' + q.xp + ' XP · ' + q.estimatedMinutes + 'm' +
-          ' · cd ' + q.cooldownDays + 'd · w' + q.weight + '</div></div>' +
-        '<button class="toggle' + (q.active ? ' on' : '') + '" data-tog="' + UI.esc(q.id) + '">' +
-          (q.active ? 'Active' : 'Off') + '</button>' +
-        '<button class="toggle" data-wt="' + UI.esc(q.id) + '" title="Cycle selection weight">w' + q.weight + '</button>' +
-      '</div>';
-    }).join('');
-    $('qlMeta').textContent = lib.filter(function (q) { return q.active; }).length + ' of ' + lib.length + ' active';
   }
 
   /* ---------------- achievements tab ---------------- */
@@ -587,7 +535,7 @@
 
   /* ---------------- tabs ---------------- */
   var RENDER = {
-    overview: renderOverview, disciplines: renderDisciplines, quests: renderQuests,
+    overview: renderOverview, disciplines: renderDisciplines,
     achievements: renderAchievements, chronicle: renderChronicle, settings: renderSettings
   };
   var currentTab = 'overview';
@@ -597,7 +545,7 @@
     Array.prototype.forEach.call($('tabs').children, function (b) {
       b.classList.toggle('on', b.getAttribute('data-tab') === tab);
     });
-    ['overview','disciplines','quests','achievements','chronicle','settings'].forEach(function (k) {
+    ['overview','disciplines','achievements','chronicle','settings'].forEach(function (k) {
       $('p-' + k).classList.toggle('on', k === tab);
     });
     RENDER[tab]();
@@ -611,20 +559,6 @@
   /* ---------------- interactions ---------------- */
   document.addEventListener('click', function (e) {
     var el;
-    if ((el = e.target.closest('[data-cat]'))) { qlCat = el.getAttribute('data-cat'); renderQuests(); return; }
-    if ((el = e.target.closest('[data-tog]'))) {
-      var id = el.getAttribute('data-tog');
-      var cur = QE.byId(id);
-      QE.saveOverride(id, { active: !cur.active });
-      renderQuests(); return;
-    }
-    if ((el = e.target.closest('[data-wt]'))) {
-      var wid = el.getAttribute('data-wt');
-      var q = QE.byId(wid);
-      var next = q.weight >= 3 ? 1 : q.weight + 1;   // cycle 1 → 2 → 3 → 1
-      QE.saveOverride(wid, { weight: next });
-      renderQuests(); return;
-    }
     if ((el = e.target.closest('[data-title]'))) {
       var ti = el.getAttribute('data-title');
       GS.update(function (s) { s.player.title = ti; s.player.equipment.title = ti; });

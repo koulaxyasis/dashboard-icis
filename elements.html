@@ -10,6 +10,7 @@
 <script src="sync.js" defer></script>
 <script src="game-state.js"></script>
 <script src="ui-kit.js"></script>
+<script src="planner-core.js"></script>
 <script src="elements-core.js"></script>
 <style>
 .hdr { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
@@ -60,6 +61,12 @@
 .it-x:hover { color:var(--bad); background:rgba(255,255,255,.06); }
 .editing .it-x { display:block; }
 .el-empty { font-size:12px; color:var(--text-3); padding:4px 4px 2px; }
+/* today's War Room quests tagged with this element: read here, ticked there */
+.el-sub { font-size:9.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-3); margin:6px 4px 2px; }
+.el-sub a { color:var(--gold); text-decoration:none; font-weight:600; letter-spacing:.04em; text-transform:none; }
+.it.pl .it-box { cursor:default; border-style:dashed; }
+.it.pl.done .it-box { border-style:solid; }
+.it.pl .it-t { cursor:default; }
 .sugs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .sug { border:1px dashed var(--line-2); background:transparent; color:var(--text-2); font:inherit; font-size:11.5px;
   padding:6px 9px; border-radius:999px; cursor:pointer; text-align:left; }
@@ -109,7 +116,7 @@
   var GS = window.GameState, UI = window.UI, esc = UI.esc;
   var $ = function (id) { return document.getElementById(id); };
 
-  // Definitions, storage and tick rules are shared with Daily Quests on
+  // Definitions, storage and tick rules are shared with Today's Quests on
   // the Hub and the War Room: see elements-core.js.
   var EC = window.ElementsCore, EL = EC.EL, ORDER = EC.ORDER, CARD_ORDER = EC.CARD_ORDER, KEY = EC.KEY;
   var symbol = EC.symbol, symSvg = EC.symSvg, uid = EC.uid;
@@ -167,12 +174,14 @@
     var t = ticks();
     $('els').innerHTML = CARD_ORDER.map(function (e) {
       var d = EL[e], list = itemsOf(e), have = {};
+      var quests = EC.units(state)[e].filter(function (u) { return u.src === 'planner'; });
+      var fed = list.length + quests.length;
       list.forEach(function (it) { have[it.text.toLowerCase()] = true; });
       var sugs = d.sugs.filter(function (s) { return !have[s.toLowerCase()]; });
       return '<section class="card el' + (editing ? ' editing' : '') + '" style="--c:' + d.hex + '">' +
         '<div class="el-h"><span class="el-sym">' + symSvg(e, 30) + '</span>' +
           '<div class="el-id"><div class="el-n">' + d.name + '</div><div class="el-t">' + d.tag + '</div></div>' +
-          '<span class="el-pct">' + (list.length ? Math.round(sc[e] * 100) + '%' : '—') + '</span></div>' +
+          '<span class="el-pct">' + (fed ? Math.round(sc[e] * 100) + '%' : '—') + '</span></div>' +
         '<p class="el-what">' + d.what + '</p>' +
         '<details class="el-more" data-more="' + e + '"' + (openMore[e] ? ' open' : '') + '>' +
           '<summary>' + UI.icon('chevron', 12) + 'Out of balance</summary>' +
@@ -186,6 +195,12 @@
               '<button class="it-x" data-act="del" data-id="' + esc(it.id) + '" aria-label="Remove ' + esc(it.text) + '">' + UI.icon('close', 15) + '</button>' +
             '</div>';
           }).join('') : '<div class="el-empty">Nothing listed for ' + d.name + ' yet.</div>') +
+          (quests.length ? '<div class="el-sub">From today’s quests · <a href="planner.html">tick in the War Room</a></div>' +
+            quests.map(function (u) {
+              return '<div class="it pl' + (u.done ? ' done' : '') + '">' +
+                '<span class="it-box" role="img" aria-label="' + (u.done ? 'Done' : 'Not done yet') + '">' + UI.icon('check', 13) + '</span>' +
+                '<span class="it-t">' + esc(u.text) + '</span></div>';
+            }).join('') : '') +
           (sugs.length && (list.length < 2 || editing) ? '<div class="sugs">' + sugs.map(function (s) {
             return '<button class="sug" data-act="sug" data-el="' + e + '" data-text="' + esc(s) + '">+ ' + esc(s) + '</button>';
           }).join('') + '</div>' : '') +
@@ -194,8 +209,8 @@
         '</div>' +
       '</section>';
     }).join('');
-    var t2 = ticks(), done = state.items.filter(function (it) { return t2[it.id]; }).length;
-    $('elMeta').textContent = state.items.length ? done + ' / ' + state.items.length + ' today' : '';
+    var c = EC.counts(state);
+    $('elMeta').textContent = c.total ? c.done + ' / ' + c.total + ' today' : '';
   }
 
   function render() {
@@ -255,7 +270,10 @@
   }, true);
 
   // Another tab, or another device through sync, changed the lists.
-  window.addEventListener('storage', function (ev) { if (ev.key === KEY) { state = load(); render(); } });
+  window.addEventListener('storage', function (ev) {
+    if (ev.key === KEY) { state = load(); render(); }
+    else if (ev.key === 'planner:v1') render();
+  });
   // A new day clears the ticks without a reload.
   var shownDay = GS.todayKey();
   setInterval(function () { if (GS.todayKey() !== shownDay) { shownDay = GS.todayKey(); render(); } }, 60000);
@@ -268,6 +286,12 @@
       appKey: 'elements',
       syncedKeys: [KEY],
       onApplied: function () { state = load(); if (!UI.isTyping()) render(); }
+    });
+    // Read-only here: pulled so today's tagged quests are current.
+    initCloudSync({
+      appKey: 'planner',
+      syncedKeys: ['planner:v1'],
+      onApplied: function () { if (!UI.isTyping()) render(); }
     });
   });
 })();

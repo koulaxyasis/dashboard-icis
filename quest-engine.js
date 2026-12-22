@@ -682,8 +682,8 @@
     _generate: generate
   };
 
-  // Settle the day's board ONCE, at module load, before anything renders,
-  // so the HUD and the page body never read two different numbers.
-  // (Guild contracts were retired; XP they already paid stays earned.)
-  try { ensureToday(); } catch (e) {}
+  // The engine-picked Daily Quests were retired on 2026-12-23: no page
+  // shows the board any more, so nothing deals one at load. The API stays
+  // for the tests and for the history it already holds; XP earned from
+  // past boards (and from the retired Guild contracts) stays earned.
 })();

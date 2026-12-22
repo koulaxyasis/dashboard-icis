@@ -1,28 +1,27 @@
 // =============================================================
 // ICIS — shared quest UI.
 //
-// Two distinct lists, rendered the same way wherever they appear:
+// Two lists, rendered the same way wherever they appear:
 //
-//   DAILY QUESTS   the five the engine picks for you each day.
-//                  Rotating, automated, not editable.
+//   TODAY'S QUESTS  up to five you picked in the War Room (planner.html),
+//                   through planner-core.js. Unfinished ones carry over,
+//                   and keeping all of them is what moves the streak.
+//                   Each one shows the element it feeds.
 //
-//                  Under them sit your Element habits: the lists from
-//                  the Elements page (elements.html), ticked here too.
+//   ELEMENT HABITS  your lists from the Elements page (elements.html),
+//                   through elements-core.js, ticked here too.
 //
-//   TODAY'S QUESTS up to five you picked in the War Room (planner.html),
-//                  through planner-core.js. Unfinished ones carry over,
-//                  and keeping all of them is what moves the streak.
-//
-// The Hub and the War Room both mount these, so the two surfaces can
-// never drift apart visually or behaviourally.
+// Both feed the Elements radar. The Hub mounts the two together; the War
+// Room draws its own Today's Quests and mounts only the element habits.
+// (The engine-picked Daily Quests were retired on 2026-12-23.)
 // =============================================================
 (function () {
   'use strict';
 
-  var GS = window.GameState, QE = window.QuestEngine, UI = window.UI;
+  var GS = window.GameState, UI = window.UI;
 
   // ---------------------------------------------------------------
-  // CSS — one definition, both surfaces.
+  // CSS — one definition, every surface.
   // ---------------------------------------------------------------
   var CSS = `
 .qsec { display:flex; align-items:baseline; justify-content:space-between; gap:8px 12px;
@@ -32,11 +31,6 @@
 .qsec-note { font-size:11px; color:var(--text-3); }
 .qsec-note a, .empty a { color:var(--gold); text-decoration:none; }
 .qsec-note a:hover, .empty a:hover { text-decoration:underline; }
-
-.qmode { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-.qmode button { border:0; background:transparent; color:var(--text-3); font:inherit;
-                font-size:11px; font-weight:700; padding:6px 10px; cursor:pointer; }
-.qmode button.on { background:rgba(233,190,110,.16); color:var(--gold); }
 
 .q { display:flex; align-items:flex-start; gap:12px; padding:13px 14px; margin-bottom:8px;
      background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); }
@@ -50,13 +44,14 @@
 .q-lore { font-size:9.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--gold); }
 .q-t { font-size:13.5px; font-weight:650; color:var(--text); margin-top:2px; line-height:1.3; }
 .q.done .q-t { color:var(--ok); text-decoration:line-through; }
-.q-d { font-size:11.5px; color:var(--text-3); margin-top:3px; line-height:1.4; }
 .q-tags { display:flex; gap:5px; margin-top:6px; flex-wrap:wrap; }
 .q-r { flex:none; text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:3px; }
 .q-xp { font-family:var(--mono); font-size:12px; font-weight:700; color:var(--gold); }
 .q-min { font-size:9.5px; color:var(--text-3); }
+.chip.el { display:inline-flex; align-items:center; gap:4px; color:var(--c); border-color:color-mix(in srgb, var(--c) 45%, transparent); }
+.chip.el svg { flex:none; }
 
-/* Element habits: the Elements page's lists, inside Daily Quests */
+/* Element habits: the Elements page's lists, under Today's Quests */
 .qel-h { display:flex; align-items:baseline; justify-content:space-between; gap:6px 12px; flex-wrap:wrap; margin:16px 0 8px; }
 .qel-t { font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-2); }
 .qel-t a { color:inherit; text-decoration:none; }
@@ -70,7 +65,6 @@
 .q.qel .q-box.on { background:var(--c); border-color:var(--c); color:#0B0E1A; }
 .q.qel.done { border-color:var(--line); background:var(--panel); }
 .q.qel.done .q-t { color:var(--text-3); }
-
 `;
 
   function injectCss() {
@@ -81,34 +75,15 @@
     document.head.appendChild(st);
   }
 
-  // ---------------------------------------------------------------
-  // DAILY QUESTS — automated, five a day
-  // ---------------------------------------------------------------
-  function dailyHtml(opts) {
-    var v = QE.todayView();
-    var rows = v.list.map(function (q) {
-      return '<div class="q' + (q.done ? ' done' : '') + (q.pinned ? ' pinned' : '') + '">' +
-        '<button class="q-box' + (q.done ? ' on' : '') + '" data-dq="' + UI.esc(q.id) + '" ' +
-          'aria-label="Toggle quest">' + UI.icon('check', 14) + '</button>' +
-        '<div class="q-b">' +
-          '<div class="q-lore">' + UI.esc(q.loreTitle) + '</div>' +
-          '<div class="q-t">' + UI.esc(q.practicalTitle) + '</div>' +
-          (opts && opts.compact ? '' : '<div class="q-d">' + UI.esc(q.description) + '</div>') +
-          '<div class="q-tags">' +
-            '<span class="chip' + (q.pinned ? ' on' : '') + '">' + UI.esc(q.reason || q.slot) + '</span>' +
-            '<span class="chip">' + UI.esc(q.difficulty) + '</span>' +
-            (q.rolledOver ? '<span class="chip on">carried over</span>' : '') +
-          '</div>' +
-        '</div>' +
-        '<div class="q-r"><div class="q-xp">+' + q.xp + '</div>' +
-          '<div class="q-min">' + q.estimatedMinutes + 'm</div></div>' +
-      '</div>';
-    }).join('');
-    return { html: rows, view: v };
+  // A small chip naming the element a War Room quest feeds.
+  function elementChip(el) {
+    var EC = window.ElementsCore;
+    if (!EC || !el || !EC.EL[el]) return '';
+    return '<span class="chip el" style="--c:' + EC.EL[el].hex + '">' + EC.symSvg(el, 11) + EC.EL[el].name + '</span>';
   }
 
   // ---------------------------------------------------------------
-  // ELEMENT HABITS — your Elements lists, under the daily five.
+  // ELEMENT HABITS — your Elements lists, ticked here or on their page.
   // Read and ticked through elements-core.js: the same items and ticks
   // as elements.html, so the radar there moves with what you tick here.
   // ---------------------------------------------------------------
@@ -116,12 +91,13 @@
     var EC = window.ElementsCore;
     if (!EC) return '';
     var s = EC.read(), items = EC.ordered(s);
+    var r = EC.verdict(s, EC.scores(s)), c = EC.counts(s);
     if (!items.length) {
       return '<div class="qsec-note" style="margin-top:14px">' + EC.symSvg('fire', 13) + ' Add habits for Fire, Air, Water and Earth ' +
-        'on the <a href="elements.html">Elements</a> page and they join your daily quests here.</div>';
+        'on the <a href="elements.html">Elements</a> page and they join today’s list here.' +
+        (c.total ? ' Today: ' + UI.esc(r.v) : '') + '</div>';
     }
     var t = EC.ticks(s), done = items.filter(function (it) { return t[it.id]; }).length;
-    var r = EC.verdict(s, EC.scores(s));
     return '<div class="qel-h"><span class="qel-t"><a href="elements.html">Element habits · ' + done + '/' + items.length + '</a></span>' +
         '<span class="qel-v">' + UI.esc(r.v) + '</span></div>' +
       items.map(function (it) {
@@ -135,94 +111,28 @@
       }).join('');
   }
 
-  function mountDaily(elOrId, opts) {
+  function mountElements(elOrId, opts) {
     injectCss();
     opts = opts || {};
     var el = typeof elOrId === 'string' ? document.getElementById(elOrId) : elOrId;
-    if (!el) return;
-
-    // Shell once, controls stay put; only the list and the counters redraw.
-    el.innerHTML =
-      '<div class="qsec">' +
-        '<span class="qsec-t">Daily Quests</span>' +
-        '<span class="row" style="gap:8px">' +
-          '<span class="qmode" data-qmode>' +
-            ['light', 'normal', 'ambitious'].map(function (m) {
-              return '<button data-mode="' + m + '">' + m.charAt(0).toUpperCase() + m.slice(1) + '</button>';
-            }).join('') +
-          '</span>' +
-          '<button class="btn sm" data-reroll></button>' +
-        '</span>' +
-      '</div>' +
-      '<div class="qsec-note" style="margin:-6px 0 10px">Chosen for you each day. Resets at midnight.</div>' +
-      '<div data-dqlist></div>' +
-      '<div class="qsec-m" style="margin-top:6px" data-dqfoot></div>' +
-      '<div data-eklist></div>';
-
-    var listEl = el.querySelector('[data-dqlist]');
-    var footEl = el.querySelector('[data-dqfoot]');
-    var elEl = el.querySelector('[data-eklist]');
-    var rerollEl = el.querySelector('[data-reroll]');
-    var modeEls = el.querySelectorAll('[data-mode]');
-
-    function draw() {
-      var r = dailyHtml(opts);
-      var v = r.view;
-      listEl.innerHTML = r.html;
-      footEl.textContent = v.done + ' of ' + v.total + ' complete' +
-        (v.minutes ? ' · about ' + v.minutes + ' minutes left' : ' · board cleared');
-      Array.prototype.forEach.call(modeEls, function (b) {
-        b.classList.toggle('on', b.getAttribute('data-mode') === v.mode);
-      });
-      rerollEl.disabled = !!v.rerollUsed;
-      rerollEl.innerHTML = UI.icon('dice', 14) + (v.rerollUsed ? ' Used' : ' Reroll');
-      elEl.innerHTML = elementsHtml();
-    }
-
+    if (!el || !window.ElementsCore) return;
+    function draw() { el.innerHTML = elementsHtml(); }
     el.addEventListener('click', function (e) {
       var ek = e.target.closest('[data-ek]');
-      if (ek && window.ElementsCore) {
-        var EC = window.ElementsCore, s = EC.read(), id = ek.getAttribute('data-ek');
-        var item = s.items.filter(function (x) { return x.id === id; })[0];
-        if (!item) return;
-        var on = EC.toggle(s, id);
-        EC.write(s);
-        if (on) UI.toast('check', EC.EL[item.el].name, item.text, EC.verdict(s, EC.scores(s)).v);
-        draw();
-        if (opts.onChange) opts.onChange();
-        return;
-      }
-      var box = e.target.closest('[data-dq]');
-      if (box) {
-        var id = box.getAttribute('data-dq');
-        var q = QE.todayView().list.filter(function (x) { return x.id === id; })[0];
-        if (!q) return;
-        if (q.done) QE.uncomplete(id);
-        else {
-          QE.complete(id);
-          UI.toast('check', 'Quest complete', q.practicalTitle, '+' + q.xp + ' XP · ' + q.loreTitle);
-        }
-        draw();
-        if (opts.onChange) opts.onChange();
-        return;
-      }
-      var m = e.target.closest('[data-mode]');
-      if (m) { QE.setMode(m.getAttribute('data-mode')); draw(); if (opts.onChange) opts.onChange(); return; }
-      var rr = e.target.closest('[data-reroll]');
-      if (rr) {
-        var res = QE.reroll();
-        UI.toast('dice', 'Reroll', res.ok ? 'The board has been redrawn' : res.reason,
-                 res.ok ? 'One reroll per day' : '');
-        draw();
-        if (opts.onChange) opts.onChange();
-      }
+      if (!ek) return;
+      var EC = window.ElementsCore, s = EC.read(), id = ek.getAttribute('data-ek');
+      var item = s.items.filter(function (x) { return x.id === id; })[0];
+      if (!item) return;
+      var on = EC.toggle(s, id);
+      EC.write(s);
+      if (on) UI.toast('check', EC.EL[item.el].name, item.text, EC.verdict(s, EC.scores(s)).v);
+      draw();
+      if (opts.onChange) opts.onChange();
     });
-
-    // The Elements page in another tab.
+    // The Elements page, or the War Room, in another tab.
     window.addEventListener('storage', function (e) {
-      if (window.ElementsCore && e.key === window.ElementsCore.KEY) elEl.innerHTML = elementsHtml();
+      if (e.key === window.ElementsCore.KEY || (window.PlannerCore && e.key === window.PlannerCore.KEY)) draw();
     });
-
     draw();
     return { redraw: draw };
   }
@@ -230,7 +140,8 @@
   // ---------------------------------------------------------------
   // TODAY'S QUESTS — picked by you in the War Room (planner.html).
   // Read and ticked through planner-core.js, so this list is the War
-  // Room's list: same items, same carry-over, same XP.
+  // Room's list: same items, same carry-over, same XP. The element
+  // habits sit underneath, in the same section.
   // ---------------------------------------------------------------
   function mountPlanner(elOrId, opts) {
     injectCss();
@@ -246,10 +157,12 @@
       '</div>' +
       '<div class="qsec-note" style="margin:-6px 0 10px">Picked by you in the <a href="planner.html">War Room</a>. ' +
         'Unfinished ones carry to tomorrow.</div>' +
-      '<div data-pllist></div>';
+      '<div data-pllist></div>' +
+      '<div data-eklist></div>';
 
     var listEl = el.querySelector('[data-pllist]');
     var metaEl = el.querySelector('[data-plmeta]');
+    var elems = mountElements(el.querySelector('[data-eklist]'), opts);
 
     function row(it) {
       var t = it.task;
@@ -262,6 +175,7 @@
             UI.esc(it.line ? it.line.name : t.exam ? 'Exam Week' : 'War Room') + '</div>' +
           '<div class="q-t">' + UI.esc(t.title) + '</div>' +
           '<div class="q-tags">' +
+            elementChip(PC.elementOf(t)) +
             '<span class="chip">' + UI.esc(t.energy) + '</span>' +
             (it.carried ? '<span class="chip on">carried over</span>' : '') +
           '</div>' +
@@ -271,7 +185,7 @@
       '</div>';
     }
 
-    function draw() {
+    function drawList() {
       var s = PC.read();
       if (!s) {
         metaEl.textContent = '';
@@ -288,6 +202,7 @@
         : '<div class="empty">' + (v.total ? 'Nothing light on today’s list.'
           : 'No must-dos picked for today. <a href="planner.html">Pick up to five in the War Room</a>.') + '</div>');
     }
+    function draw() { drawList(); if (elems) elems.redraw(); }
 
     el.addEventListener('click', function (e) {
       var box = e.target.closest('[data-pl]');
@@ -302,19 +217,20 @@
         var ln = PC.lineOf(s, t.line);
         UI.toast('check', 'Quest complete', t.title, '+' + (PC.XP_FOR[t.energy] || 0) + ' XP' + (ln ? ' · ' + ln.name : ''));
       }
-      draw();
+      draw();   // the element verdict moves with the quest
       if (opts.onChange) opts.onChange();
     });
     // The War Room in another tab.
-    window.addEventListener('storage', function (e) { if (e.key === PC.KEY) draw(); });
+    window.addEventListener('storage', function (e) { if (e.key === PC.KEY) drawList(); });
 
     draw();
     return { redraw: draw };
   }
 
   window.QuestUI = {
-    mountDaily: mountDaily,
     mountPlanner: mountPlanner,
+    mountElements: mountElements,
+    elementChip: elementChip,
     CSS: CSS
   };
 })();

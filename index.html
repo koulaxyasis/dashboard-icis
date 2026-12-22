@@ -103,8 +103,6 @@
   <div class="sec"><span class="sec-t">Main Story</span><span class="sec-m" id="storyMeta"></span></div>
   <section class="card ornate story" id="story"></section>
 
-  <!-- 5 — the five automated daily quests, then the ones you picked in the War Room -->
-  <div id="dailyQuests"></div>
   <!-- the War Room's Today's Quests, the same list as on planner.html -->
   <div id="plannerQuests"></div>
 
@@ -201,8 +199,7 @@
   function renderStory() {
     var s = GS.get();
     var m = CD.currentMission(s);
-    var qv = QE.todayView();
-    // Career is no longer dealt onto the daily board, so the Main Story
+    // Career quests are hand-written in the War Room, so the Main Story
     // chip shows the next campaign milestone rather than a quest.
     var dl = m.progress.deadline;
     var days = dl ? GS.daysBetween(GS.todayKey(), dl) : null;
@@ -225,7 +222,6 @@
     $('storyMeta').textContent = m.chapter.name;
   }
 
-  /* ---------- daily quests ---------- */
   /* ---------- side cards ---------- */
   function renderSide() {
     var s = GS.get(), t = GS.totals();
@@ -278,12 +274,12 @@
         }).length;
         return kept + '/' + p.today.ids.length + ' today';
       },
-      // Read-only peek at the Elements page: today's ticks across all four lists.
+      // Read-only: today's element habits plus today's quests tagged with an element.
       elements: function () {
-        var e = GS.readJSON('elements:v1', null);
-        if (!e || !Array.isArray(e.items) || !e.items.length) return 'set up';
-        var d = (e.days || {})[GS.todayKey()] || {};
-        return e.items.filter(function (it) { return d[it.id]; }).length + '/' + e.items.length + ' today';
+        var EC = window.ElementsCore;
+        if (!EC) return '';
+        var c = EC.counts(EC.read());
+        return c.total ? c.done + '/' + c.total + ' today' : 'set up';
       },
       guild: function () { return 'LV ' + t.byId.arcana.level; },
       training: function () { return 'LV ' + t.byId.might.level; },
@@ -312,16 +308,14 @@
 
   function renderAll() {
     renderBanner(); renderStory();
-    if (daily) daily.redraw();
     if (plan) plan.redraw();
     renderSide(); renderWorld();
   }
 
   /* ---------- interactions ---------- */
-  // The daily board and Today's Quests are mounted from quest-ui.js so
-  // the Hub and the War Room stay identical. Both call back here to
-  // refresh the banner and side cards after a change.
-  var daily = window.QuestUI.mountDaily('dailyQuests', { onChange: afterQuestChange });
+  // Today's Quests (with the element habits under them) are mounted from
+  // quest-ui.js, the same component the War Room uses. Ticks call back
+  // here to refresh the banner, side cards and world map.
   var plan  = window.QuestUI.mountPlanner('plannerQuests', { onChange: afterQuestChange });
 
   function afterQuestChange() {
@@ -423,7 +417,7 @@
       syncedKeys: ['planner:v1'],
       onApplied: function () { GS.reconcile(); if (!UI.isTyping()) renderAll(); }
     });
-    // Element habits are ticked inside Daily Quests here, so the Hub
+    // Element habits are ticked under Today's Quests here, so the Hub
     // syncs the Elements row too; otherwise a stale cloud copy undoes ticks.
     initCloudSync({
       appKey: 'elements',

@@ -266,8 +266,8 @@ body.pl-lock { overflow:hidden; }
   <div class="sec"><span class="sec-t">Today's Quests</span><span class="sec-m" id="todayMeta"></span></div>
   <div id="today"></div>
 
-  <!-- the Hub's automated Daily Quests, the same component -->
-  <div id="plDaily"></div>
+  <!-- your Elements habits, the same component as on the Hub -->
+  <div id="plElements"></div>
 
   <!-- 2 — weekly board -->
   <div class="sec">
@@ -531,7 +531,7 @@ body.pl-lock { overflow:hidden; }
         iconBtn('schedule', t.id, 'planner', 'Put on the weekly board') +
         iconBtn('task-edit', t.id, 'edit', 'Edit task');
     }
-    var tags = energyChip(t.energy) +
+    var tags = (window.QuestUI ? window.QuestUI.elementChip(PC.elementOf(t)) : '') + energyChip(t.energy) +
       (t.minutes ? '<span class="chip">' + fmtMin(t.minutes) + '</span>' : '') +
       (t.repeat !== 'none' ? '<span class="chip">' + REPEAT_LABEL[t.repeat] + '</span>' : '') +
       (ctx === 'today' && PC.carried(state, t.id) ? '<span class="chip on">carried over</span>' : '') +
@@ -989,6 +989,12 @@ body.pl-lock { overflow:hidden; }
       field('Repeat', '<div class="seg" id="mRepeat">' + REPEATS.map(function (r) {
         return '<button type="button" data-rp="' + r + '" class="' + (r === cur.repeat ? 'on' : '') + '">' + (r === 'none' ? 'None' : cap(r)) + '</button>';
       }).join('') + '</div>') +
+      // Which element this feeds on the Elements radar when it is on today's list.
+      field('Element', '<div class="seg" id="mEl">' + [''].concat(window.ElementsCore ? window.ElementsCore.ORDER : []).map(function (e) {
+        var on = (PC.elementOf(cur) || '') === e, EC = window.ElementsCore;
+        return '<button type="button" data-el="' + e + '" class="' + (on ? 'on' : '') + '">' +
+          (e ? EC.symSvg(e, 12) + ' ' + EC.EL[e].name : 'None') + '</button>';
+      }).join('') + '</div>') +
       (ent ? '<div class="f2">' +
         field('Day', '<select id="mDay">' + entDays.map(function (k, i) {
           return '<option value="' + k + '"' + (k === ent.date ? ' selected' : '') + '>' + DAYS[i] + ' ' + fmtDay(k) + '</option>';
@@ -1016,6 +1022,7 @@ body.pl-lock { overflow:hidden; }
         rec.minutes = mins;
         rec.due = $('mDue').value || '';
         rec.repeat = segVal('mRepeat', 'rp', 'none');
+        if ($('mEl')) rec.el = segVal('mEl', 'el', '');
         if (!t) state.tasks.push(rec);
         var liveEnt = ent && state.board.filter(function (x) { return x.id === ent.id; })[0];
         if (liveEnt) moveEntry(liveEnt, $('mDay').value, $('mBlock').value);
@@ -1306,6 +1313,7 @@ body.pl-lock { overflow:hidden; }
       renderReview();
       renderHistory();
     });
+    if (elQ) elQ.redraw();   // today's quests feed the element verdict
   }
 
   // ---------------------------------------------------------------
@@ -1466,11 +1474,8 @@ body.pl-lock { overflow:hidden; }
 
   render();
 
-  // Ticking a Daily Quest here moves shared XP, same as on the Hub.
-  var dailyQ = window.QuestUI ? window.QuestUI.mountDaily('plDaily', {
-    compact: true,
-    onChange: function () { GS.reconcile(); renderTop(); }
-  }) : null;
+  // Element habits: ticked here or on the Elements page, no XP of their own.
+  var elQ = window.QuestUI ? window.QuestUI.mountElements('plElements') : null;
 
   document.addEventListener('DOMContentLoaded', function () {
     if (typeof initCloudSync !== 'function') return;
@@ -1478,10 +1483,7 @@ body.pl-lock { overflow:hidden; }
       appKey: 'icis',
       syncedKeys: [GS.KEY],
       onApplied: function () {
-        if (GS.onRemoteApplied() === 'adopted' && !UI.isTyping() && !modalCtx) {
-          if (dailyQ) dailyQ.redraw();
-          renderTop();
-        }
+        if (GS.onRemoteApplied() === 'adopted' && !UI.isTyping() && !modalCtx) renderTop();
       }
     });
     initCloudSync({
@@ -1493,12 +1495,12 @@ body.pl-lock { overflow:hidden; }
         if (!UI.isTyping() && !modalCtx) render();
       }
     });
-    // Element habits are ticked inside Daily Quests here, so this page
+    // Element habits are ticked under Today's Quests here, so this page
     // syncs the Elements row too; otherwise a stale cloud copy undoes ticks.
     initCloudSync({
       appKey: 'elements',
       syncedKeys: ['elements:v1'],
-      onApplied: function () { if (dailyQ && !UI.isTyping() && !modalCtx) dailyQ.redraw(); }
+      onApplied: function () { if (elQ && !UI.isTyping() && !modalCtx) elQ.redraw(); }
     });
   });
 })();

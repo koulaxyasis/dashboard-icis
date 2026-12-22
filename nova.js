@@ -10,7 +10,7 @@
 //   1 urgent deadline within 3 days
 //   2 overdue career or project task
 //   3 the next Main Story milestone
-//   4 daily quests close to completion
+//   4 Today's Quests close to completion
 //   5 neglected career skill
 //   6 upcoming social plan
 //   7 fitness / hydration / caffeine / recovery
@@ -111,9 +111,11 @@
     var today = GS.todayKey();
     var hour = new Date().getHours();
     var CD = window.CareerData;
-    var QE = window.QuestEngine;
-
-    var qv = QE ? QE.todayView() : { list: [], done: 0, total: 0 };
+    // Today's Quests from the War Room (read only). The engine-picked
+    // Daily Quests were retired, so "the board" means this list now.
+    var PC = window.PlannerCore, ps = PC ? PC.read() : null;
+    var pv = ps ? PC.view(ps) : null;
+    var qv = pv ? { list: pv.items, done: pv.done, total: pv.total } : { list: [], done: 0, total: 0 };
 
     var deadlines = CD ? CD.upcomingDeadlines(s, 3) : [];
     var mission = CD ? CD.currentMission(s) : null;
@@ -265,7 +267,7 @@
       when: function (c) { return c.mission && !c.mission.milestone; },
       msg: function () { return 'The current chapter is complete. Open the Career Guild and start the next one.'; } },
 
-    // --- 4. Daily quests close to done ---------------------------
+    // --- 4. Today's Quests close to done ---------------------------
     { id: 'q_one_left', tier: 4, expr: 'pleased', act: A.quests,
       when: function (c) { return c.questsTotal > 0 && c.questsTotal - c.questsDone === 1; },
       msg: function () { return "One quest remains. Finish it to close the day out clean."; } },
