@@ -105,6 +105,35 @@ function open(page, width) {
     chk('world map has the Elements tile', !!tile);
     chk('  showing today’s count', tile && /\d+\/3 today/.test(tile.textContent), tile && tile.textContent);
     f3.remove();
+
+    // ---- Element habits ride along in Daily Quests on the Hub and the War Room
+    var f4 = await open('../index.html', 390), w4 = f4.contentWindow, d4 = w4.document;
+    var rows = d4.querySelectorAll('#dailyQuests [data-eklist] .q.qel');
+    eq('Hub Daily Quests list every element habit', rows.length, 3);
+    var dqTitles = d4.querySelectorAll('#dailyQuests [data-dqlist] .q').length;
+    chk('  next to the daily five, not instead of them', dqTitles >= 3, dqTitles + ' daily');
+    var firstId = rows[0].querySelector('[data-ek]').getAttribute('data-ek');
+    var wasOn = !!(data().days[GS.todayKey()] || {})[firstId];
+    rows[0].querySelector('[data-ek]').click();
+    eq('ticking on the Hub writes the Elements data', !!(data().days[GS.todayKey()] || {})[firstId], !wasOn);
+    chk('  and the row redraws', d4.querySelector('#dailyQuests [data-ek="' + firstId + '"]').classList.contains('on') === !wasOn);
+    chk('  the header carries today’s verdict', /\d+\/3/.test(d4.querySelector('#dailyQuests .qel-t').textContent));
+    f4.remove();
+    var f5 = await open('../elements.html', 1100), d5 = f5.contentWindow.document;
+    eq('the Elements page shows the Hub’s tick', d5.querySelector('.it-box[data-id="' + firstId + '"]').getAttribute('aria-pressed'), String(!wasOn));
+    f5.remove();
+    var f6 = await open('../planner.html', 1100), d6 = f6.contentWindow.document;
+    eq('the War Room’s Daily Quests list them too', d6.querySelectorAll('#plDaily [data-eklist] .q.qel').length, 3);
+    f6.remove();
+    // With nothing listed, Daily Quests only points the way.
+    var keep = localStorage.getItem('elements:v1');
+    localStorage.removeItem('elements:v1');
+    var f7 = await open('../index.html', 390), d7 = f7.contentWindow.document;
+    chk('empty lists: Daily Quests links to the Elements page',
+      !d7.querySelector('#dailyQuests .q.qel') && !!d7.querySelector('#dailyQuests [data-eklist] a[href="elements.html"]'));
+    eq('  and writes nothing', localStorage.getItem('elements:v1'), 'null');
+    f7.remove();
+    localStorage.setItem('elements:v1', keep);
   } catch (e) {
     L.push('FAIL threw: ' + e.message + '\n' + e.stack);
   }

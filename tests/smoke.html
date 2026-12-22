@@ -126,7 +126,7 @@ function probe(page, ids) {
         var dq = d.getElementById('dailyQuests') || d.getElementById('plDaily');
         if (dq) {
           dailySeen[page] = Array.prototype.map.call(
-            dq.querySelectorAll('.q-t'), function (n) { return n.textContent.trim(); }).join(' | ');
+            dq.querySelectorAll('[data-dqlist] .q-t'), function (n) { return n.textContent.trim(); }).join(' | ');
           chk(page + ' :: daily board rendered', !!dailySeen[page], dailySeen[page] || 'empty');
         }
 

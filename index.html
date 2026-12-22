@@ -17,6 +17,7 @@
 <script src="ui-kit.js"></script>
 <script src="quest-ui.js"></script>
 <script src="planner-core.js"></script>
+<script src="elements-core.js"></script>
 <script src="nova.js"></script>
 <style>
 /* ---- hero banner ---- */
@@ -421,6 +422,13 @@
       appKey: 'planner',
       syncedKeys: ['planner:v1'],
       onApplied: function () { GS.reconcile(); if (!UI.isTyping()) renderAll(); }
+    });
+    // Element habits are ticked inside Daily Quests here, so the Hub
+    // syncs the Elements row too; otherwise a stale cloud copy undoes ticks.
+    initCloudSync({
+      appKey: 'elements',
+      syncedKeys: ['elements:v1'],
+      onApplied: function () { if (!UI.isTyping()) renderAll(); }
     });
   });
 })();

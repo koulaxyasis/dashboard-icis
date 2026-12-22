@@ -15,6 +15,7 @@
 <script src="quest-engine.js"></script>
 <script src="quest-ui.js"></script>
 <script src="planner-core.js"></script>
+<script src="elements-core.js"></script>
 <style>
 [hidden] { display:none !important; }
 .hdr { margin-bottom:16px; }
@@ -1491,6 +1492,13 @@ body.pl-lock { overflow:hidden; }
         GS.reconcile();
         if (!UI.isTyping() && !modalCtx) render();
       }
+    });
+    // Element habits are ticked inside Daily Quests here, so this page
+    // syncs the Elements row too; otherwise a stale cloud copy undoes ticks.
+    initCloudSync({
+      appKey: 'elements',
+      syncedKeys: ['elements:v1'],
+      onApplied: function () { if (dailyQ && !UI.isTyping() && !modalCtx) dailyQ.redraw(); }
     });
   });
 })();

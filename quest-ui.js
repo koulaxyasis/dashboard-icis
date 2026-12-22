@@ -6,6 +6,9 @@
 //   DAILY QUESTS   the five the engine picks for you each day.
 //                  Rotating, automated, not editable.
 //
+//                  Under them sit your Element habits: the lists from
+//                  the Elements page (elements.html), ticked here too.
+//
 //   TODAY'S QUESTS up to five you picked in the War Room (planner.html),
 //                  through planner-core.js. Unfinished ones carry over,
 //                  and keeping all of them is what moves the streak.
@@ -53,6 +56,21 @@
 .q-xp { font-family:var(--mono); font-size:12px; font-weight:700; color:var(--gold); }
 .q-min { font-size:9.5px; color:var(--text-3); }
 
+/* Element habits: the Elements page's lists, inside Daily Quests */
+.qel-h { display:flex; align-items:baseline; justify-content:space-between; gap:6px 12px; flex-wrap:wrap; margin:16px 0 8px; }
+.qel-t { font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-2); }
+.qel-t a { color:inherit; text-decoration:none; }
+.qel-t a:hover { color:var(--gold); }
+.qel-v { font-size:11px; color:var(--text-3); }
+.q.qel { padding:10px 14px; align-items:center; }
+.q.qel .q-lore { display:flex; align-items:center; gap:5px; color:var(--c); }
+.q.qel .q-lore svg { flex:none; }
+.q.qel .q-t { font-size:13px; font-weight:600; margin-top:1px; }
+.q.qel .q-box { border-color:var(--c); }
+.q.qel .q-box.on { background:var(--c); border-color:var(--c); color:#0B0E1A; }
+.q.qel.done { border-color:var(--line); background:var(--panel); }
+.q.qel.done .q-t { color:var(--text-3); }
+
 `;
 
   function injectCss() {
@@ -89,6 +107,34 @@
     return { html: rows, view: v };
   }
 
+  // ---------------------------------------------------------------
+  // ELEMENT HABITS — your Elements lists, under the daily five.
+  // Read and ticked through elements-core.js: the same items and ticks
+  // as elements.html, so the radar there moves with what you tick here.
+  // ---------------------------------------------------------------
+  function elementsHtml() {
+    var EC = window.ElementsCore;
+    if (!EC) return '';
+    var s = EC.read(), items = EC.ordered(s);
+    if (!items.length) {
+      return '<div class="qsec-note" style="margin-top:14px">' + EC.symSvg('fire', 13) + ' Add habits for Fire, Air, Water and Earth ' +
+        'on the <a href="elements.html">Elements</a> page and they join your daily quests here.</div>';
+    }
+    var t = EC.ticks(s), done = items.filter(function (it) { return t[it.id]; }).length;
+    var r = EC.verdict(s, EC.scores(s));
+    return '<div class="qel-h"><span class="qel-t"><a href="elements.html">Element habits · ' + done + '/' + items.length + '</a></span>' +
+        '<span class="qel-v">' + UI.esc(r.v) + '</span></div>' +
+      items.map(function (it) {
+        var d = EC.EL[it.el], on = !!t[it.id];
+        return '<div class="q qel' + (on ? ' done' : '') + '" style="--c:' + d.hex + '">' +
+          '<button class="q-box' + (on ? ' on' : '') + '" data-ek="' + UI.esc(it.id) + '" aria-pressed="' + on + '" ' +
+            'aria-label="Toggle ' + UI.esc(it.text) + '">' + UI.icon('check', 14) + '</button>' +
+          '<div class="q-b"><div class="q-lore">' + EC.symSvg(it.el, 13) + d.name + '</div>' +
+            '<div class="q-t">' + UI.esc(it.text) + '</div></div>' +
+        '</div>';
+      }).join('');
+  }
+
   function mountDaily(elOrId, opts) {
     injectCss();
     opts = opts || {};
@@ -110,10 +156,12 @@
       '</div>' +
       '<div class="qsec-note" style="margin:-6px 0 10px">Chosen for you each day. Resets at midnight.</div>' +
       '<div data-dqlist></div>' +
-      '<div class="qsec-m" style="margin-top:6px" data-dqfoot></div>';
+      '<div class="qsec-m" style="margin-top:6px" data-dqfoot></div>' +
+      '<div data-eklist></div>';
 
     var listEl = el.querySelector('[data-dqlist]');
     var footEl = el.querySelector('[data-dqfoot]');
+    var elEl = el.querySelector('[data-eklist]');
     var rerollEl = el.querySelector('[data-reroll]');
     var modeEls = el.querySelectorAll('[data-mode]');
 
@@ -128,9 +176,22 @@
       });
       rerollEl.disabled = !!v.rerollUsed;
       rerollEl.innerHTML = UI.icon('dice', 14) + (v.rerollUsed ? ' Used' : ' Reroll');
+      elEl.innerHTML = elementsHtml();
     }
 
     el.addEventListener('click', function (e) {
+      var ek = e.target.closest('[data-ek]');
+      if (ek && window.ElementsCore) {
+        var EC = window.ElementsCore, s = EC.read(), id = ek.getAttribute('data-ek');
+        var item = s.items.filter(function (x) { return x.id === id; })[0];
+        if (!item) return;
+        var on = EC.toggle(s, id);
+        EC.write(s);
+        if (on) UI.toast('check', EC.EL[item.el].name, item.text, EC.verdict(s, EC.scores(s)).v);
+        draw();
+        if (opts.onChange) opts.onChange();
+        return;
+      }
       var box = e.target.closest('[data-dq]');
       if (box) {
         var id = box.getAttribute('data-dq');
@@ -155,6 +216,11 @@
         draw();
         if (opts.onChange) opts.onChange();
       }
+    });
+
+    // The Elements page in another tab.
+    window.addEventListener('storage', function (e) {
+      if (window.ElementsCore && e.key === window.ElementsCore.KEY) elEl.innerHTML = elementsHtml();
     });
 
     draw();
