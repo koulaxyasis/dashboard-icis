@@ -347,6 +347,36 @@ function open(page, width) {
       GS.dayStatus(GS.todayKey()) === 'partial');
     f6.remove();
 
+    // ---- type your own quest for today, with its element
+    var pq = plan(); pq.today = { date: GS.todayKey(), ids: [], carried: [], pulled: (pq.today && pq.today.pulled) || [] };
+    localStorage.setItem('planner:v1', JSON.stringify(pq));
+    var fq = await open('../planner.html', 390), dq = fq.contentWindow.document, wq = fq.contentWindow;
+    chk('quick-add row is on today', !!dq.getElementById('quickTitle') && dq.querySelectorAll('#quickEl button').length === 5);
+    dq.querySelector('#quickEl button[data-el="water"]').click();
+    dq.getElementById('quickTitle').value = 'Call Ibu';
+    dq.querySelector('[data-act="quick-add"]').click();
+    var typed = plan().tasks.filter(function (t) { return t.title === 'Call Ibu'; })[0];
+    chk('typed quest saved as a task', !!typed && typed.el === 'water' && typed.repeat === 'none' && !typed.line, JSON.stringify(typed));
+    chk('  and put on today', plan().today.ids.indexOf(typed && typed.id) !== -1);
+    chk('  its row shows Water', /Water/.test(dq.querySelector('#today .pl-task .chip.el').textContent));
+    eq('  the field is cleared', dq.getElementById('quickTitle').value, '');
+    chk('  the element choice is remembered', dq.querySelector('#quickEl button.on').getAttribute('data-el') === 'water');
+    var qi = dq.getElementById('quickTitle'); qi.value = 'Stretch 10 min';
+    qi.dispatchEvent(new wq.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    chk('Enter adds too', plan().tasks.some(function (t) { return t.title === 'Stretch 10 min'; }) && plan().today.ids.length === 2);
+    dq.querySelector('#quickEl button[data-el=""]').click();
+    dq.getElementById('quickTitle').value = 'No element here';
+    dq.querySelector('[data-act="quick-add"]').click();
+    eq('None stores no element', plan().tasks.filter(function (t) { return t.title === 'No element here'; })[0].el, '');
+    dq.getElementById('quickTitle').value = '   ';
+    dq.querySelector('[data-act="quick-add"]').click();
+    eq('blank is refused', plan().today.ids.length, 3);
+    dq.querySelector('#today [data-act="task-edit"][data-id="' + typed.id + '"]').click();
+    chk('today rows can be edited', dq.getElementById('modalBg').classList.contains('show') &&
+      dq.querySelector('#mEl button.on').getAttribute('data-el') === 'water');
+    dq.querySelector('[data-act="m-close"]').click();
+    fq.remove();
+
     // ---- the Quest Board is retired: the nav goes to the War Room instead
     var f8 = await open('../index.html', 390), d8 = f8.contentWindow.document;
     chk('Hub has no My Quests', !d8.getElementById('myQuests'));

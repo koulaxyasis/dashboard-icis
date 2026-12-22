@@ -76,6 +76,15 @@ select option, select optgroup { background:#0F1322; color:var(--text); }
 .pl-ib.del:hover { color:var(--bad); }
 
 .pl-add { display:flex; gap:7px; margin-top:4px; }
+/* type your own quest for today, with its element */
+.pl-quick { margin-top:6px; padding:12px; border:1px dashed rgba(233,190,110,.35); border-radius:var(--r); }
+.pl-quick input { width:100%; }
+.pl-quick-r { display:flex; gap:7px; margin-top:8px; align-items:stretch; }
+.pl-quick-r .seg { flex:1; min-width:0; }
+.pl-quick-r .seg button { display:inline-flex; align-items:center; justify-content:center; gap:4px; padding:8px 2px; }
+.pl-quick-r .seg svg { flex:none; }
+.pl-quick-r .btn { flex:none; }
+@media (max-width:420px) { .pl-quick-r .seg button .nm { display:none; } }
 .pl-add select { flex:1; min-width:0; }
 .pl-grp { font-size:9.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--text-3); margin:14px 0 7px; }
 .pl-sug { display:flex; align-items:center; gap:10px; padding:9px 12px; margin-bottom:6px;
@@ -522,7 +531,8 @@ body.pl-lock { overflow:hidden; }
     var ln = lineOf(t.line), done = !!doneOf(t, date), pk = peak();
     var onToday = todayIds().indexOf(t.id) !== -1;
     var acts = '';
-    if (ctx === 'today') acts = iconBtn('today-remove', t.id, 'close', 'Remove from today', 'del');
+    if (ctx === 'today') acts = (t.exam ? '' : iconBtn('task-edit', t.id, 'edit', 'Edit quest')) +
+      iconBtn('today-remove', t.id, 'close', 'Remove from today', 'del');
     if (ctx === 'line') {
       acts = iconBtn('today-add', t.id, 'star', onToday ? 'On today’s quests' : 'Add to today', onToday ? 'on' : '') +
         iconBtn('schedule', t.id, 'planner', 'Put on the weekly board') +
@@ -624,10 +634,12 @@ body.pl-lock { overflow:hidden; }
           ? 'Nothing light on today’s list. Pick a light task below, or rest. Rest still counts.'
           : 'No must-dos yet. Pick up to five, the few that make today a win. Unfinished ones carry to tomorrow.') + '</div>';
 
+    html += quickRow();
+
     var pool = state.tasks.filter(function (t) { return ids.indexOf(t.id) === -1 && !doneOf(t, d) && visible(t); });
     if (pool.length) {
       html += '<div class="pl-add"><select id="todayPick" aria-label="Pick a task for today">' +
-        '<option value="">Add a task to today…</option>' + taskOptions(pool, '') + '</select>' +
+        '<option value="">…or pick an existing task</option>' + taskOptions(pool, '') + '</select>' +
         '<button class="btn gold" data-act="today-pick">Add</button></div>';
     }
     var sug = suggestions(pool, d).slice(0, 3);
@@ -639,6 +651,34 @@ body.pl-lock { overflow:hidden; }
       }).join('');
     }
     el.innerHTML = html;
+  }
+
+  // Type your own quest: a one-off War Room task, straight onto today,
+  // with the element it feeds on the Elements radar.
+  var quickEl = '';
+  function quickRow() {
+    var EC = window.ElementsCore;
+    var els = [''].concat(EC ? EC.ORDER : []);
+    return '<div class="pl-quick">' +
+      '<input id="quickTitle" data-keep="quick-title" maxlength="140" autocomplete="off" ' +
+        'placeholder="Type your own quest for today…" aria-label="Your own quest for today">' +
+      '<div class="pl-quick-r"><div class="seg" id="quickEl" role="group" aria-label="Element">' +
+        els.map(function (e) {
+          return '<button type="button" data-el="' + e + '" class="' + (e === quickEl ? 'on' : '') + '"' +
+            (e ? ' aria-label="' + EC.EL[e].name + '" title="' + EC.EL[e].name + '"' : '') + '>' +
+            (e ? EC.symSvg(e, 13) + '<span class="nm">' + EC.EL[e].name + '</span>' : 'None') + '</button>';
+        }).join('') + '</div>' +
+      '<button class="btn gold" data-act="quick-add">' + ic('plus', 14) + ' Add</button></div></div>';
+  }
+  function quickAdd() {
+    var input = $('quickTitle'), title = input ? input.value.trim() : '';
+    if (!title) { UI.toast('star', 'Today’s Quests', 'Type the quest first', ''); if (input) input.focus(); return; }
+    var rec = { id: uid('t'), line: '', title: title.slice(0, 140), energy: 'medium', minutes: 30,
+                repeat: 'none', due: '', el: quickEl };
+    state.tasks.push(rec);
+    input.value = '';
+    addToday(rec.id);   // the swap question still applies when today is full
+    var f = $('quickTitle'); if (f) f.focus();
   }
 
   function addToday(id) {
@@ -1358,6 +1398,7 @@ body.pl-lock { overflow:hidden; }
     var pick = e.target.closest('.seg button, .swatches button');
     if (pick) {
       Array.prototype.forEach.call(pick.parentNode.children, function (b) { b.classList.toggle('on', b === pick); });
+      if (pick.parentNode.id === 'quickEl') quickEl = pick.getAttribute('data-el') || '';
       return;
     }
     var el = e.target.closest('[data-act]');
@@ -1373,6 +1414,7 @@ body.pl-lock { overflow:hidden; }
     switch (act) {
       case 'toggle': toggle(id, el.getAttribute('data-date')); break;
       case 'today-add': addToday(id); break;
+      case 'quick-add': quickAdd(); break;
       case 'today-pick':
         var v = $('todayPick') && $('todayPick').value;
         if (v) addToday(v);
@@ -1460,6 +1502,7 @@ body.pl-lock { overflow:hidden; }
     if (e.key !== 'Enter') return;
     var t = e.target;
     if (t.matches && t.matches('[data-log]')) { e.preventDefault(); addLog(t.getAttribute('data-log')); return; }
+    if (t.id === 'quickTitle') { e.preventDefault(); quickAdd(); return; }
     if (modalCtx && t.matches && t.matches('.modal input:not([type=checkbox])') && modalCtx.save) { e.preventDefault(); modalCtx.save(); }
   });
 
