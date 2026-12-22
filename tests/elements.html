@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script>
+// Safety guard: this harness CLEARS localStorage. Localhost only.
+(function () {
+  var h = location.hostname;
+  if (h !== 'localhost' && h !== '127.0.0.1' && h !== '::1') {
+    document.documentElement.innerHTML = '<body>Blocked: localhost only.</body>';
+    throw new Error('blocked');
+  }
+  localStorage.clear();
+})();
+</script>
+<title>elements test</title>
+<style>body{margin:0;background:#111;color:#eee;font:12px monospace}
+iframe{border:0;position:absolute;left:-9999px;top:0}pre{white-space:pre-wrap;padding:10px}</style>
+<script src="../game-state.js"></script>
+</head>
+<body>
+<pre id="out">pending…</pre>
+<script>
+var L = [];
+function chk(label, ok, extra) { L.push((ok ? 'PASS ' : 'FAIL ') + label + (extra ? '  ' + extra : '')); return ok; }
+function eq(label, a, b) { return chk(label + ' = ' + a, String(a) === String(b), String(a) === String(b) ? '' : 'expected ' + b); }
+var GS = window.GameState;
+function data() { return JSON.parse(localStorage.getItem('elements:v1') || 'null'); }
+function open(page, width) {
+  return new Promise(function (resolve) {
+    var f = document.createElement('iframe');
+    f.style.width = (width || 1100) + 'px'; f.style.height = '900px';
+    f.src = page + '?t=' + Date.now();
+    f.addEventListener('load', function () { setTimeout(function () { resolve(f); }, 600); });
+    document.body.appendChild(f);
+  });
+}
+
+(async function () {
+  try {
+    var f = await open('../elements.html'), w = f.contentWindow, d = w.document;
+    function q(s) { return d.querySelector(s); }
+    function qa(s) { return Array.prototype.slice.call(d.querySelectorAll(s)); }
+
+    // ---- a first visit draws the empty map and writes nothing
+    eq('first visit stores nothing', localStorage.getItem('elements:v1'), 'null');
+    eq('four element cards', qa('.el').length, 4);
+    chk('each card explains its element', qa('.el-what').every(function (p) { return p.textContent.length > 60; }));
+    chk('radar drawn with four symbols', qa('#radar polygon').length >= 5);
+    chk('empty map says so', /empty/.test(q('#verdict').textContent));
+    chk('suggestions offered on empty lists', qa('.sug').length >= 12);
+
+    // ---- a suggestion adds an item to that element
+    q('.sug[data-el="water"]').click();
+    eq('suggestion added one item', data().items.length, 1);
+    eq('  under water', data().items[0].el, 'water');
+
+    // ---- typing + Enter adds to the right list
+    var inp = q('[data-add="fire"]');
+    inp.value = 'Finish the INCO summary';
+    inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    eq('typed item added', data().items.length, 2);
+    chk('  under fire, with its text', data().items[1].el === 'fire' && data().items[1].text === 'Finish the INCO summary');
+    chk('  shows in the fire card', /Finish the INCO summary/.test(q('.el[style*="E9825A"]').textContent));
+    q('[data-add="earth"]').value = 'Workout';
+    q('[data-act="add"][data-el="earth"]').click();
+    q('[data-add="air"]').value = 'Read 30 min';
+    q('[data-act="add"][data-el="air"]').click();
+    eq('four items, one per element', data().items.length, 4);
+
+    // ---- ticking moves the map
+    var fireId = data().items[1].id;
+    q('.it-box[data-id="' + fireId + '"]').click();
+    chk('tick stored for today', data().days[GS.todayKey()][fireId] === true);
+    chk('fire dominates', /Fire dominates/.test(q('#verdict').textContent), q('#verdict').textContent);
+    eq('  fire bar at 100%', qa('.bar')[0].querySelector('.mono').textContent, '100%');
+    // Each tick re-renders the cards, so look the next open box up afresh.
+    for (var n = 0, b; n < 8 && (b = q('.it:not(.done) .it-box')); n++) b.click();
+    chk('all four ticked reads balanced', /Balanced/.test(q('#verdict').textContent), q('#verdict').textContent);
+    q('.it-box[data-id="' + fireId + '"]').click();
+    chk('untick clears it', !data().days[GS.todayKey()][fireId]);
+
+    // ---- delete only in edit mode
+    chk('no delete buttons outside edit mode', qa('.it-x').every(function (x) { return w.getComputedStyle(x).display === 'none'; }));
+    q('#editBtn').click();
+    chk('edit mode shows delete', w.getComputedStyle(q('.it-x')).display !== 'none');
+    var tickedBefore = JSON.stringify(data().days);
+    q('.it-box[data-id]').click();
+    eq('  ticking is off while editing', JSON.stringify(data().days) === tickedBefore, true);
+    q('.it-x[data-id="' + fireId + '"]').click();
+    eq('deleted', data().items.length, 3);
+    chk('  its ticks are gone too', Object.keys(data().days).every(function (k) { return !data().days[k][fireId]; }));
+    q('#editBtn').click();
+    f.remove();
+
+    // ---- a reload keeps the lists and is a pure read
+    var snap = localStorage.getItem('elements:v1');
+    var f2 = await open('../elements.html', 390), d2 = f2.contentWindow.document;
+    eq('lists survive a reload', d2.querySelectorAll('.it').length, 3);
+    eq('reload writes nothing', localStorage.getItem('elements:v1') === snap, true);
+    chk('fits a phone width', d2.documentElement.scrollWidth <= 390, d2.documentElement.scrollWidth + 'px');
+    f2.remove();
+
+    // ---- the Hub's world map links it with today's count
+    var f3 = await open('../index.html', 1100), d3 = f3.contentWindow.document;
+    var tile = d3.querySelector('#world a[href="elements.html"]');
+    chk('world map has the Elements tile', !!tile);
+    chk('  showing today’s count', tile && /\d+\/3 today/.test(tile.textContent), tile && tile.textContent);
+    f3.remove();
+  } catch (e) {
+    L.push('FAIL threw: ' + e.message + '\n' + e.stack);
+  }
+  var fails = L.filter(function (x) { return x.indexOf('FAIL') === 0; }).length;
+  var passes = L.filter(function (x) { return x.indexOf('PASS') === 0; }).length;
+  L.unshift(fails === 0 ? '### ELEMENTS OK (' + passes + ' checks) ###' : '### ' + fails + ' FAILURES ###');
+  document.getElementById('out').textContent = L.join('\n');
+})();
+</script>
+</body></html>

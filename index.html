@@ -277,6 +277,13 @@
         }).length;
         return kept + '/' + p.today.ids.length + ' today';
       },
+      // Read-only peek at the Elements page: today's ticks across all four lists.
+      elements: function () {
+        var e = GS.readJSON('elements:v1', null);
+        if (!e || !Array.isArray(e.items) || !e.items.length) return 'set up';
+        var d = (e.days || {})[GS.todayKey()] || {};
+        return e.items.filter(function (it) { return d[it.id]; }).length + '/' + e.items.length + ' today';
+      },
       guild: function () { return 'LV ' + t.byId.arcana.level; },
       training: function () { return 'LV ' + t.byId.might.level; },
       spring: function () { return 'LV ' + t.byId.vitality.level; },

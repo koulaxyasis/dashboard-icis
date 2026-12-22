@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/api/config"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0E1A">
+<title>Elements</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sync.js" defer></script>
+<script src="game-state.js"></script>
+<script src="ui-kit.js"></script>
+<style>
+.hdr { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+
+/* ---- balance ---- */
+.bal { display:grid; grid-template-columns:240px 1fr; gap:20px; align-items:center; padding:18px; }
+.bal svg { width:240px; height:240px; display:block; }
+.verdict { font-size:18px; font-weight:700; color:var(--text); letter-spacing:-.015em; line-height:1.3; margin:6px 0 6px; }
+.verdict-sub { font-size:12.5px; color:var(--text-2); line-height:1.55; }
+.bars { display:grid; gap:8px; margin-top:14px; }
+.bar { display:grid; grid-template-columns:58px 1fr 40px; align-items:center; gap:10px; font-size:12px; }
+.bar b { font-weight:650; }
+.bar .mono { text-align:right; color:var(--text-2); font-size:11.5px; }
+@media (max-width:620px) {
+  .bal { grid-template-columns:1fr; gap:10px; }
+  .bal svg { margin:0 auto; width:220px; height:220px; }
+}
+
+/* ---- element cards ---- */
+.els { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+@media (max-width:760px) { .els { grid-template-columns:1fr; } }
+.el { padding:16px; border-top:3px solid var(--c); }
+.el-h { display:flex; align-items:center; gap:10px; }
+.el-sym { flex:none; line-height:0; }
+.el-id { flex:1; min-width:0; }
+.el-n { font-size:16px; font-weight:700; color:var(--text); letter-spacing:-.01em; }
+.el-t { font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--c); margin-top:1px; }
+.el-pct { flex:none; font-family:var(--mono); font-size:13px; font-weight:700; color:var(--c); }
+.el-what { font-size:12.5px; color:var(--text-2); line-height:1.55; margin:11px 0 0; }
+.el-more { margin-top:8px; font-size:12px; color:var(--text-3); }
+.el-more summary { cursor:pointer; list-style:none; display:inline-flex; align-items:center; gap:5px; font-weight:600; }
+.el-more summary::-webkit-details-marker { display:none; }
+.el-more summary .ic { transition:transform .15s; }
+.el-more[open] summary .ic { transform:rotate(90deg); }
+.el-more p { margin:8px 0 0; line-height:1.55; }
+.el-more p b { color:var(--text-2); font-weight:650; }
+
+.el-list { margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
+.it { display:flex; align-items:flex-start; gap:10px; padding:7px 4px; border-radius:9px; }
+.it-box { flex:none; width:22px; height:22px; margin-top:-1px; padding:0; border-radius:6px; cursor:pointer;
+  border:1.5px solid var(--c); background:transparent; color:#0B0E1A; display:grid; place-items:center; line-height:0; }
+.it-box .ic { opacity:0; }
+.it.done .it-box { background:var(--c); }
+.it.done .it-box .ic { opacity:1; }
+.it-t { flex:1; min-width:0; font-size:13px; color:var(--text); line-height:1.45; overflow-wrap:anywhere; cursor:pointer; }
+.it.done .it-t { color:var(--text-3); text-decoration:line-through; }
+.it-x { display:none; flex:none; border:0; background:transparent; color:var(--text-3); cursor:pointer; padding:3px; line-height:0; border-radius:6px; }
+.it-x:hover { color:var(--bad); background:rgba(255,255,255,.06); }
+.editing .it-x { display:block; }
+.el-empty { font-size:12px; color:var(--text-3); padding:4px 4px 2px; }
+.sugs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.sug { border:1px dashed var(--line-2); background:transparent; color:var(--text-2); font:inherit; font-size:11.5px;
+  padding:6px 9px; border-radius:999px; cursor:pointer; text-align:left; }
+.sug:hover { border-color:var(--c); color:var(--text); }
+.add { display:flex; gap:6px; margin-top:10px; }
+.add input { flex:1; min-width:0; padding:8px 10px; font-size:13px; }
+.add .btn { flex:none; }
+
+/* Phones zoom into any field under 16px when it takes focus. */
+@media (max-width:600px) { .add input { font-size:16px; } }
+</style>
+</head>
+<body data-icis>
+<div class="wrap">
+
+  <div class="hdr">
+    <div>
+      <div class="lore">Four Elements</div>
+      <h1 class="h1">Daily Balance</h1>
+      <div class="sub" style="margin-top:3px">Practice is an inner transformation. Feed all four, not the most points in one.</div>
+    </div>
+    <button class="btn sm" id="editBtn" data-act="edit">Edit lists</button>
+  </div>
+
+  <!-- the map: today's balance across the four elements -->
+  <section class="card ornate bal">
+    <svg id="radar" viewBox="0 0 240 240" role="img" aria-label="Today's element balance"></svg>
+    <div>
+      <span class="lore">Today's balance</span>
+      <div class="verdict" id="verdict"></div>
+      <div class="verdict-sub" id="verdictSub"></div>
+      <div class="bars" id="bars"></div>
+    </div>
+  </section>
+
+  <div class="sec"><span class="sec-t">The Elements</span><span class="sec-m" id="elMeta"></span></div>
+  <div class="els" id="els"></div>
+
+  <p class="sub" style="text-align:center;font-style:italic;margin:26px auto 0;max-width:520px;line-height:1.5">
+    “Outwardly limited, boundless inwardly.” — Goethe, via Josef Hofmann
+  </p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var GS = window.GameState, UI = window.UI, esc = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------------------------------------------------------------
+  // The framework. Radar order is clockwise from the top.
+  // ---------------------------------------------------------------
+  var ORDER = ['fire', 'air', 'water', 'earth'];
+  var CARD_ORDER = ['earth', 'water', 'air', 'fire'];   // ground first, then up
+  var EL = {
+    fire: {
+      name: 'Fire', hex: '#E9825A', tag: 'Insight & willpower',
+      what: 'The deep work that produces something. Finishing, shipping, pushing past your comfort level. Fire turns what you know into output.',
+      starved: 'No output today. Insight without will stays a daydream: finish one thing.',
+      dominant: 'All push, no stillness. This is how burnout arrives.',
+      tip: 'finish or ship one thing.',
+      sugs: ['Deep work: one finished output', 'Ship it: submit, publish or send one thing', 'Pushed past my comfort level']
+    },
+    air: {
+      name: 'Air', hex: '#9FC9C2', tag: 'Intellect & clarity',
+      what: 'Learning, reading and asking “why?”. Air gives you the lenses that show how things connect, so the work is not done on autopilot.',
+      starved: 'No lenses. On autopilot the page looks blank: read or learn one thing.',
+      dominant: 'Lots of thinking, little landing. Turn one idea into output.',
+      tip: 'read or learn one thing, and ask why.',
+      sugs: ['Learning block: one module, ask “why?”', 'Read 30 min', 'Wrote down one lens or connection']
+    },
+    water: {
+      name: 'Water', hex: '#60A5FA', tag: 'Emotion & depth',
+      what: 'Stillness and feeling. The quiet, phone-free gaps where ideas arrive and you notice how you actually are. The standing foot that lets the other one move.',
+      starved: 'No stillness. Take 20 quiet minutes before anything else.',
+      dominant: 'Stillness without action drifts. Anchor it with one deep block.',
+      tip: 'take 20 quiet, phone-free minutes.',
+      sugs: ['20 min meditation, before the phone', 'Phone-free walk or break', 'TikTok under 30 min today', 'Evening stillness + daily review']
+    },
+    earth: {
+      name: 'Earth', hex: '#C9A36B', tag: 'Grounding & stability',
+      what: 'Body, sleep, duties and routine. Earth is what everything else stands on: without it the other three wobble.',
+      starved: 'No ground. Body, sleep and duties come first.',
+      dominant: 'The routine runs, but nothing is transforming. Add some fire.',
+      tip: 'look after your body, sleep or one duty.',
+      sugs: ['Morning duties + breakfast', 'Workout / movement, 30–40 min', 'Lights out for 7h+ sleep']
+    }
+  };
+
+  // ---------------------------------------------------------------
+  // Storage: one key, its own sync row ('elements'). Loading is a pure
+  // read; nothing is written until you add, tick or remove something.
+  //   items: [{ id, el, text }]        your list for each element
+  //   days:  { 'YYYY-MM-DD': { id: true } }   what was ticked that day
+  // ---------------------------------------------------------------
+  var KEY = 'elements:v1';
+  function load() {
+    var s = GS.readJSON(KEY, null);
+    if (!s || typeof s !== 'object' || !Array.isArray(s.items)) s = { v: 1, items: [], days: {} };
+    if (!s.days || typeof s.days !== 'object') s.days = {};
+    s.items = s.items.filter(function (it) { return it && EL[it.el] && it.text; });
+    return s;
+  }
+  var state = load();
+  function persist() {
+    // Keep two months of tick history; the lists themselves are kept forever.
+    var cutoff = GS.shiftKey(GS.todayKey(), -60);
+    Object.keys(state.days).forEach(function (k) { if (k < cutoff) delete state.days[k]; });
+    GS.writeJSON(KEY, state);
+  }
+  function uid() { return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  var editing = false;
+  function ticks() { return state.days[GS.todayKey()] || {}; }
+  function itemsOf(e) { return state.items.filter(function (it) { return it.el === e; }); }
+  function scores() {
+    var t = ticks(), out = {};
+    ORDER.forEach(function (e) {
+      var list = itemsOf(e);
+      out[e] = list.length ? list.filter(function (it) { return t[it.id]; }).length / list.length : 0;
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------
+  // Alchemical symbols: fire ▲, air ▲ with a bar, water ▼, earth ▼ with a bar
+  // ---------------------------------------------------------------
+  function symbol(e, x, y, s) {
+    var up = e === 'fire' || e === 'air', h = s * 1.7, c = EL[e].hex;
+    var p = up ? [x, y - h / 2, x + s, y + h / 2, x - s, y + h / 2] : [x, y + h / 2, x + s, y - h / 2, x - s, y - h / 2];
+    var out = '<polygon points="' + p[0] + ',' + p[1] + ' ' + p[2] + ',' + p[3] + ' ' + p[4] + ',' + p[5] +
+      '" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linejoin="round"/>';
+    var by = e === 'air' ? y + h * 0.05 : y - h * 0.05;
+    if (e === 'air' || e === 'earth') {
+      out += '<line x1="' + (x - s * 1.15) + '" y1="' + by + '" x2="' + (x + s * 1.15) + '" y2="' + by + '" stroke="' + c + '" stroke-width="1.8"/>';
+    }
+    return out;
+  }
+  function symSvg(e, size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true">' + symbol(e, 12, 12, 7) + '</svg>';
+  }
+
+  // ---------------------------------------------------------------
+  // The map
+  // ---------------------------------------------------------------
+  function renderRadar(sc) {
+    var cx = 120, cy = 120, R = 80;
+    var pts = ORDER.map(function (e, i) {
+      var a = -Math.PI / 2 + i * Math.PI / 2, v = Math.max(sc[e], 0.04);
+      return { e: e, a: a, x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R,
+               vx: cx + Math.cos(a) * R * v, vy: cy + Math.sin(a) * R * v };
+    });
+    var g = '';
+    [0.25, 0.5, 0.75, 1].forEach(function (r) {
+      g += '<polygon points="' + pts.map(function (p) {
+        return (cx + Math.cos(p.a) * R * r).toFixed(1) + ',' + (cy + Math.sin(p.a) * R * r).toFixed(1);
+      }).join(' ') + '" fill="none" stroke="rgba(255,255,255,.08)"/>';
+    });
+    pts.forEach(function (p) { g += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p.x + '" y2="' + p.y + '" stroke="rgba(255,255,255,.08)"/>'; });
+    g += '<polygon points="' + pts.map(function (p) { return p.vx.toFixed(1) + ',' + p.vy.toFixed(1); }).join(' ') +
+      '" fill="rgba(233,190,110,.16)" stroke="#E9BE6E" stroke-width="1.6" stroke-linejoin="round"/>';
+    pts.forEach(function (p) {
+      g += '<circle cx="' + p.vx.toFixed(1) + '" cy="' + p.vy.toFixed(1) + '" r="3.6" fill="' + EL[p.e].hex + '"/>';
+      g += symbol(p.e, cx + Math.cos(p.a) * (R + 22), cy + Math.sin(p.a) * (R + 22), 9);
+    });
+    $('radar').innerHTML = g;
+  }
+
+  function renderVerdict(sc) {
+    var vals = ORDER.map(function (e) { return sc[e]; });
+    var max = Math.max.apply(null, vals), min = Math.min.apply(null, vals);
+    // Only elements with something listed can be weighed against each other.
+    var listed = ORDER.filter(function (e) { return itemsOf(e).length; });
+    if (listed.length) {
+      max = Math.max.apply(null, listed.map(function (e) { return sc[e]; }));
+      min = Math.min.apply(null, listed.map(function (e) { return sc[e]; }));
+    }
+    var top = listed.filter(function (e) { return sc[e] === max; })[0];
+    var low = listed.filter(function (e) { return sc[e] === min; })[0];
+    var empty = ORDER.filter(function (e) { return !itemsOf(e).length; });
+    var v, sub;
+    if (!state.items.length) {
+      v = 'Your map is empty.';
+      sub = 'Add a few things under each element below. Ticking them off draws today’s shape here.';
+    } else if (max === 0) {
+      v = 'The day is still raw material.';
+      sub = 'Start with stillness, then ground yourself. Balance across all four is the goal, not the most points in one.';
+    } else if (min >= 0.75) {
+      v = 'Balanced: the work is transforming you.';
+      sub = 'All four elements fed. Results come out as an expression of inner change.';
+    } else if (top === low) {
+      v = 'Balanced across what you’ve listed.';
+      sub = 'Keep going: every listed element is fed equally today.';
+    } else if (max - min >= 0.5) {
+      v = EL[top].name + ' dominates · ' + EL[low].name + (min === 0 ? ' is starved.' : ' is lagging.');
+      sub = EL[top].dominant + ' ' + (min === 0 ? EL[low].starved : 'Next: ' + EL[low].tip);
+    } else {
+      v = 'Leaning on ' + EL[top].name + '; feed ' + EL[low].name + ' next.';
+      sub = min === 0 ? EL[low].starved : 'Next: ' + EL[low].tip;
+    }
+    if (state.items.length && empty.length) {
+      sub += ' (' + empty.map(function (e) { return EL[e].name; }).join(', ') + ' ' + (empty.length === 1 ? 'has' : 'have') + ' nothing listed yet.)';
+    }
+    $('verdict').textContent = v;
+    $('verdictSub').textContent = sub;
+    $('bars').innerHTML = ORDER.map(function (e) {
+      var pct = Math.round(sc[e] * 100);
+      return '<div class="bar"><b style="color:' + EL[e].hex + '">' + EL[e].name + '</b>' +
+        '<div class="track sm"><div class="fill plain" style="width:' + pct + '%;color:' + EL[e].hex + '"></div></div>' +
+        '<span class="mono">' + pct + '%</span></div>';
+    }).join('');
+  }
+
+  // ---------------------------------------------------------------
+  // The four cards: what the element is, and your list for it
+  // ---------------------------------------------------------------
+  var openMore = {};
+  function renderEls(sc) {
+    var t = ticks();
+    $('els').innerHTML = CARD_ORDER.map(function (e) {
+      var d = EL[e], list = itemsOf(e), have = {};
+      list.forEach(function (it) { have[it.text.toLowerCase()] = true; });
+      var sugs = d.sugs.filter(function (s) { return !have[s.toLowerCase()]; });
+      return '<section class="card el' + (editing ? ' editing' : '') + '" style="--c:' + d.hex + '">' +
+        '<div class="el-h"><span class="el-sym">' + symSvg(e, 30) + '</span>' +
+          '<div class="el-id"><div class="el-n">' + d.name + '</div><div class="el-t">' + d.tag + '</div></div>' +
+          '<span class="el-pct">' + (list.length ? Math.round(sc[e] * 100) + '%' : '—') + '</span></div>' +
+        '<p class="el-what">' + d.what + '</p>' +
+        '<details class="el-more" data-more="' + e + '"' + (openMore[e] ? ' open' : '') + '>' +
+          '<summary>' + UI.icon('chevron', 12) + 'Out of balance</summary>' +
+          '<p><b>Missing:</b> ' + d.starved + '</p><p><b>Taking over:</b> ' + d.dominant + '</p></details>' +
+        '<div class="el-list">' +
+          (list.length ? list.map(function (it) {
+            var on = !!t[it.id];
+            return '<div class="it' + (on ? ' done' : '') + '">' +
+              '<button class="it-box" data-act="tick" data-id="' + esc(it.id) + '" aria-pressed="' + on + '" aria-label="' + (on ? 'Mark not done' : 'Mark done') + '">' + UI.icon('check', 13) + '</button>' +
+              '<span class="it-t" data-act="tick" data-id="' + esc(it.id) + '">' + esc(it.text) + '</span>' +
+              '<button class="it-x" data-act="del" data-id="' + esc(it.id) + '" aria-label="Remove ' + esc(it.text) + '">' + UI.icon('close', 15) + '</button>' +
+            '</div>';
+          }).join('') : '<div class="el-empty">Nothing listed for ' + d.name + ' yet.</div>') +
+          (sugs.length && (list.length < 2 || editing) ? '<div class="sugs">' + sugs.map(function (s) {
+            return '<button class="sug" data-act="sug" data-el="' + e + '" data-text="' + esc(s) + '">+ ' + esc(s) + '</button>';
+          }).join('') + '</div>' : '') +
+          '<div class="add"><input data-add="' + e + '" maxlength="120" autocomplete="off" placeholder="Add to ' + d.name + '…" aria-label="Add a ' + d.name + ' item">' +
+          '<button class="btn sm" data-act="add" data-el="' + e + '" aria-label="Add">' + UI.icon('plus', 14) + '</button></div>' +
+        '</div>' +
+      '</section>';
+    }).join('');
+    var t2 = ticks(), done = state.items.filter(function (it) { return t2[it.id]; }).length;
+    $('elMeta').textContent = state.items.length ? done + ' / ' + state.items.length + ' today' : '';
+  }
+
+  function render() {
+    // Keep a half-typed entry (and its focus) across a re-render.
+    var a = document.activeElement, focusEl = a && a.getAttribute ? a.getAttribute('data-add') : null, typed = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-add]'), function (i) { if (i.value) typed[i.getAttribute('data-add')] = i.value; });
+    var sc = scores();
+    renderRadar(sc); renderVerdict(sc); renderEls(sc);
+    Object.keys(typed).forEach(function (k) { var i = document.querySelector('[data-add="' + k + '"]'); if (i) i.value = typed[k]; });
+    if (focusEl) { var f = document.querySelector('[data-add="' + focusEl + '"]'); if (f) f.focus(); }
+    $('editBtn').textContent = editing ? 'Done' : 'Edit lists';
+    $('editBtn').classList.toggle('gold', editing);
+  }
+
+  // ---------------------------------------------------------------
+  // Actions
+  // ---------------------------------------------------------------
+  function addItem(e, text) {
+    text = String(text || '').trim().slice(0, 120);
+    if (!text || !EL[e]) return false;
+    state.items.push({ id: uid(), el: e, text: text });
+    persist();
+    return true;
+  }
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+    if (act === 'edit') { editing = !editing; render(); return; }
+    if (act === 'tick') {
+      if (editing) return;
+      var k = GS.todayKey(), d = state.days[k] || (state.days[k] = {});
+      if (d[id]) delete d[id]; else d[id] = true;
+      persist(); render(); return;
+    }
+    if (act === 'del') {
+      state.items = state.items.filter(function (it) { return it.id !== id; });
+      Object.keys(state.days).forEach(function (k) { delete state.days[k][id]; });
+      persist(); render(); return;
+    }
+    if (act === 'sug') { if (addItem(b.getAttribute('data-el'), b.getAttribute('data-text'))) render(); return; }
+    if (act === 'add') {
+      var e = b.getAttribute('data-el'), input = document.querySelector('[data-add="' + e + '"]');
+      if (addItem(e, input.value)) { input.value = ''; render(); var f = document.querySelector('[data-add="' + e + '"]'); if (f) f.focus(); }
+    }
+  });
+  document.addEventListener('keydown', function (ev) {
+    var t = ev.target;
+    if (ev.key !== 'Enter' || !t.matches || !t.matches('[data-add]')) return;
+    ev.preventDefault();
+    var e = t.getAttribute('data-add');
+    if (addItem(e, t.value)) { t.value = ''; render(); }
+  });
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target;
+    if (d && d.matches && d.matches('details[data-more]')) openMore[d.getAttribute('data-more')] = d.open;
+  }, true);
+
+  // Another tab, or another device through sync, changed the lists.
+  window.addEventListener('storage', function (ev) { if (ev.key === KEY) { state = load(); render(); } });
+  // A new day clears the ticks without a reload.
+  var shownDay = GS.todayKey();
+  setInterval(function () { if (GS.todayKey() !== shownDay) { shownDay = GS.todayKey(); render(); } }, 60000);
+
+  render();
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (typeof initCloudSync !== 'function') return;
+    initCloudSync({
+      appKey: 'elements',
+      syncedKeys: [KEY],
+      onApplied: function () { state = load(); if (!UI.isTyping()) render(); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
