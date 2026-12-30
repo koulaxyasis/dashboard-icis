@@ -165,7 +165,9 @@ main {
 .pm-proj:hover { background: rgba(255,255,255,0.05); }
 .pm-proj.overdue { border-color: rgba(239, 68, 68, 0.35); }
 
-.pm-rank { flex: none; cursor: help; }
+.pm-rank { flex: none; border: none; cursor: pointer; font-family: var(--font-mono); transition: filter 0.15s, opacity 0.15s; }
+.pm-rank:hover { filter: brightness(1.12); }
+.pm-rank.is-auto { opacity: 0.6; }
 .pm-proj-head {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 12px;
@@ -626,6 +628,7 @@ main {
   const TASK_STATUS_ORDER = ['not_started', 'in_progress', 'done'];
   const TASK_STATUS_LABEL = { not_started: 'not started', in_progress: 'in progress', done: 'done' };
   const PRIORITY_ORDER = ['low', 'medium', 'high'];
+  const TIER_ORDER = ['D', 'C', 'B', 'A', 'S'];
 
   function getProjects() {
     const list = storeGet(STORE_KEY);
@@ -637,6 +640,7 @@ main {
       startDate: p.startDate || '',
       endDate: p.endDate || '',
       priority: PRIORITY_ORDER.includes(p.priority) ? p.priority : 'medium',
+      tier: TIER_ORDER.includes(p.tier) ? p.tier : '',
       notes: p.notes || '',
       tasks: (Array.isArray(p.tasks) ? p.tasks : []).map(t => ({
         id: t.id, name: t.name || '',
@@ -716,6 +720,17 @@ main {
     if (!p) return;
     const idx = PRIORITY_ORDER.indexOf(p.priority);
     p.priority = PRIORITY_ORDER[(idx + 1) % PRIORITY_ORDER.length];
+    setProjects(items);
+    render();
+  }
+  // Tap the tier badge to step it D → C → B → A → S → D. The first tap
+  // starts from the estimate shown, so it never jumps.
+  function cycleTier(id) {
+    const items = getProjects();
+    const p = items.find(p => p.id === id);
+    if (!p) return;
+    const cur = p.tier || estimateTier(p.tasks.length);
+    p.tier = TIER_ORDER[(TIER_ORDER.indexOf(cur) + 1) % TIER_ORDER.length];
     setProjects(items);
     render();
   }
@@ -867,8 +882,9 @@ main {
       ${notesOpen ? `<textarea class="pm-notes pm-task-notes" data-action="edit-task-notes" data-pid="${projectId}" data-tid="${t.id}" placeholder="Notes…">${escapeHtml(t.notes || '')}</textarea>` : ''}`;
   }
 
-  // A project's tier, D to S, grows with how much work it holds.
-  function rankFor(taskCount) {
+  // A project's tier, D to S, is yours to set. Until you set it, it is
+  // estimated from how much work the project holds.
+  function estimateTier(taskCount) {
     if (taskCount >= 12) return 'S';
     if (taskCount >= 9) return 'A';
     if (taskCount >= 6) return 'B';
@@ -882,7 +898,7 @@ main {
     const isOverdue = !isDone && p.endDate && p.endDate < today;
     const pct = completionPct(p);
     const doneCount = p.tasks.filter(t => t.status === 'done').length;
-    const rk = rankFor(p.tasks.length);
+    const rk = p.tier || estimateTier(p.tasks.length);
 
     const tasksHtml = p.tasks.length
       ? p.tasks.map(t => renderTask(p.id, t, today)).join('')
@@ -893,7 +909,7 @@ main {
         <div class="pm-proj-head" data-action="expand-project" data-id="${p.id}">
           <span class="pm-proj-chevron">▶</span>
           <div class="pm-proj-name">${escapeHtml(p.name)}</div>
-          <span class="rank r-${rk} pm-rank" title="${rk}-tier: ${p.tasks.length} task${p.tasks.length === 1 ? '' : 's'} (D 0–2 · C 3–5 · B 6–8 · A 9–11 · S 12+)">${rk}</span>
+          <button class="rank r-${rk} pm-rank${p.tier ? '' : ' is-auto'}" data-action="cycle-tier" data-id="${p.id}" title="${rk}-tier${p.tier ? '' : ' (estimated from task count)'}. Tap to change: D → C → B → A → S" aria-label="Tier ${rk}, tap to change">${rk}</button>
           <button class="pm-priority-pill priority-${p.priority}" data-action="cycle-priority" data-id="${p.id}">${p.priority}</button>
           <button class="pm-item-del" data-action="del-project" data-id="${p.id}" aria-label="Delete project">×</button>
         </div>
@@ -997,6 +1013,7 @@ main {
     else if (action === 'expand-project') toggleProjectExpand(btn.dataset.id);
     else if (action === 'cycle-project-status') cycleProjectStatus(btn.dataset.id);
     else if (action === 'cycle-priority') cyclePriority(btn.dataset.id);
+    else if (action === 'cycle-tier') cycleTier(btn.dataset.id);
     else if (action === 'del-project') deleteProject(btn.dataset.id);
     else if (action === 'toggle-task') toggleTaskDone(btn.dataset.pid, btn.dataset.tid);
     else if (action === 'cycle-task-status') cycleTaskStatus(btn.dataset.pid, btn.dataset.tid);
