@@ -41,6 +41,33 @@
     return JSON.stringify(v);
   }
 
+  // Sync used to fail silently: when the Supabase project went away, every
+  // device quietly kept its own copy and nothing said so. If the device is
+  // online but the cloud can't be read, say so once per session.
+  function warnNotSynced(why) {
+    try {
+      if (!navigator.onLine || window.__syncWarned) return;
+      if (sessionStorage.getItem('sync-warned')) return;
+      window.__syncWarned = true;
+      sessionStorage.setItem('sync-warned', '1');
+    } catch (e) { return; }
+    const show = function () {
+      const el = document.createElement('div');
+      el.id = 'syncWarn';
+      el.setAttribute('role', 'status');
+      el.textContent = '\u26A0 Cloud sync isn\u2019t connected \u2014 changes are only saved on this device. (' + why + ') Tap to hide.';
+      el.style.cssText = 'position:fixed;left:0;right:0;margin:0 auto;width:fit-content;' +
+        'bottom:calc(92px + env(safe-area-inset-bottom));z-index:9999;max-width:min(92vw,460px);' +
+        'padding:10px 14px;border-radius:12px;background:#3a1d16;color:#ffd9cc;' +
+        'border:1px solid #E9825A;font:500 13px/1.4 system-ui,sans-serif;' +
+        'box-shadow:0 8px 24px rgba(0,0,0,.4);cursor:pointer;text-align:center';
+      el.addEventListener('click', function () { el.remove(); });
+      document.body.appendChild(el);
+    };
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+  }
+  window.__warnNotSynced = warnNotSynced;
+
   window.initCloudSync = function (config) {
     const appKey = config && config.appKey;
     const syncedKeys = (config && config.syncedKeys) || [];
@@ -48,7 +75,7 @@
     const onApplied = config && config.onApplied;
     const legacyAppKey = config && config.legacyAppKey;
     if (!appKey) return;
-    if (!window.supabase) return;
+    if (!window.supabase) { warnNotSynced('sync library didn\u2019t load'); return; }
     if (!SUPABASE_URL || !SUPABASE_KEY) return;
     if (SUPABASE_URL.indexOf('PASTE-') === 0 || SUPABASE_KEY.indexOf('PASTE-') === 0) return;
 
@@ -239,6 +266,8 @@
       try {
         const { data, error } = await supa
           .from('app_state').select('data').eq('key', appKey).maybeSingle();
+        if (error) warnNotSynced(/does not exist|42P01|PGRST205/.test((error.code || '') + ' ' + (error.message || ''))
+          ? 'the app_state table is missing' : 'can\u2019t reach the database');
         if (canon(collect()) !== beforeFetchJson) {
           dirty = true;
           schedulePush();
@@ -251,7 +280,7 @@
           if (!error && legacyAppKey) await adoptLegacy();
           if (!error && Object.keys(collect()).length > 0) { dirty = true; schedulePush(); }
         }
-      } catch (e) {}
+      } catch (e) { warnNotSynced('can\u2019t reach the database'); }
       supa.channel('app_state_' + appKey)
         .on('postgres_changes', {
           event: '*',

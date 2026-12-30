@@ -73,6 +73,18 @@ Replace the old URL/key in these files:
 - [`sync.js`](sync.js)
 - [`gym.html`](gym.html)
 
+**Keeping the project alive:** free Supabase projects pause after about a week with no
+traffic, and a project left paused too long can't be restored. [`vercel.json`](vercel.json)
+runs [`api/keepalive.js`](api/keepalive.js) once a day (a one-row read) so that doesn't
+happen. It uses the same two env vars. If sync can't reach the database, every page shows a
+"Cloud sync isn't connected" notice.
+
+**Moving to a new Supabase project:** each device keeps its own copy until it connects. The
+first device that opens a page uploads its copy, and every other device then **replaces** its
+local copy with the cloud one. So open every page (Hub, War Room, Elements, Career, Guild,
+Finance, Gym, Water, Caffeine) on the device with your most up-to-date data **first**, then on
+the other devices.
+
 > ⚠️ Only the **anon** key (public) is used here. **Never** put the `service_role` key in code
 > or in these env vars.
 
