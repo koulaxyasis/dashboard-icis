@@ -6,12 +6,11 @@
 // an ordered rule list, and returns ONE message from a fixed set of
 // templates.
 //
-// Priority order (first match wins within a tier):
-//   1 urgent deadline within 3 days
-//   2 overdue career or project task
-//   3 the next Main Story milestone
+// Priority order (first match wins within a tier). Tiers 1, 3 and 5
+// (career deadlines, the Main Story, career skills) left with the Career
+// Guild page on 2026-12-30; the numbers stay so saved history still reads.
+//   2 overdue project task
 //   4 Today's Quests close to completion
-//   5 neglected career skill
 //   6 upcoming social plan
 //   7 fitness / hydration / caffeine / recovery
 //   8 positive feedback on recent progress
@@ -110,15 +109,12 @@
     var t = GS.totals();
     var today = GS.todayKey();
     var hour = new Date().getHours();
-    var CD = window.CareerData;
     // Today's Quests from the War Room (read only). The engine-picked
     // Daily Quests were retired, so "the board" means this list now.
     var PC = window.PlannerCore, ps = PC ? PC.read() : null;
     var pv = ps ? PC.view(ps) : null;
     var qv = pv ? { list: pv.items, done: pv.done, total: pv.total } : { list: [], done: 0, total: 0 };
 
-    var deadlines = CD ? CD.upcomingDeadlines(s, 3) : [];
-    var mission = CD ? CD.currentMission(s) : null;
 
     // Overdue project tasks, straight from the project manager's own data.
     var projects = GS.readJSON('pm:projects', []) || [];
@@ -182,12 +178,6 @@
       if (e && e.at > lastLedgerAt) lastLedgerAt = e.at;
     });
     var daysIdle = lastLedgerAt ? Math.floor((Date.now() - lastLedgerAt) / 86400000) : 0;
-    var daysSinceCareer = s.career.lastActionAt
-      ? Math.floor((Date.now() - s.career.lastActionAt) / 86400000) : 99;
-
-    // Weakest career skill that has been started at all.
-    var skills = CD ? CD.skillTotals(s) : [];
-    var neglectedSkill = skills.slice().sort(function (a, b) { return a.xp - b.xp; })[0] || null;
 
     return {
       s: s, t: t, today: today, hour: hour,
@@ -195,8 +185,6 @@
       evening: hour >= 18 && hour < 23, night: hour >= 23 || hour < 5,
       quests: qv,
       questsDone: qv.done, questsTotal: qv.total,
-      deadline: deadlines[0] || null,
-      mission: mission,
       overdueTasks: overdue, overdueProject: nextProject,
       waterToday: waterToday, waterTarget: waterTarget,
       cafToday: cafToday, cafLimit: cafLimit, lastCafHour: lastCafHour,
@@ -209,18 +197,16 @@
       isRestToday: streakInfo.isRestToday,
       nextShieldAt: streakInfo.nextShieldAt,
       socialPlan: upcoming, stalePeople: stalePeople,
-      daysIdle: daysIdle, daysSinceCareer: daysSinceCareer,
-      neglectedSkill: neglectedSkill,
+      daysIdle: daysIdle,
       level: t.level
     };
   }
 
   // ---------------------------------------------------------------
   // Rules. Ordered by priority tier, first eligible match wins.
-  // Every entry is a template; there are 56 of them.
+  // Every entry is a template; templateCount says how many.
   // ---------------------------------------------------------------
   var A = {
-    career:   { label: 'Open Career Guild', href: 'career.html' },
     quests:   { label: 'Open War Room',     href: 'planner.html' },
     hub:      { label: 'Open Hub',          href: 'index.html' },
     guild:    { label: 'Open Projects',     href: 'guild.html' },
@@ -235,17 +221,6 @@
   function days(n) { return n + ' day' + (Math.abs(n) === 1 ? '' : 's'); }
 
   var RULES = [
-    // --- 1. Urgent deadline (within 3 days) -----------------------
-    { id: 'dl_overdue', tier: 1, expr: 'concerned', act: A.career,
-      when: function (c) { return c.deadline && c.deadline.overdue; },
-      msg: function (c) { return 'The ' + c.deadline.chapter.name + ' deadline has passed. Reset the date or clear one milestone today.'; } },
-    { id: 'dl_tomorrow', tier: 1, expr: 'focused', act: A.career,
-      when: function (c) { return c.deadline && c.deadline.days <= 1; },
-      msg: function (c) { return 'Your ' + c.deadline.chapter.name + ' deadline is tomorrow. Focus on the next milestone.'; } },
-    { id: 'dl_soon', tier: 1, expr: 'focused', act: A.career,
-      when: function (c) { return c.deadline && c.deadline.days <= 3; },
-      msg: function (c) { return c.deadline.chapter.name + ' is due in ' + days(c.deadline.days) + ' and sits at ' + c.deadline.progress.pct + '%.'; } },
-
     // --- 2. Overdue tasks ----------------------------------------
     { id: 'od_many', tier: 2, expr: 'concerned', act: A.guild,
       when: function (c) { return c.overdueTasks >= 3; },
@@ -253,19 +228,6 @@
     { id: 'od_one', tier: 2, expr: 'focused', act: A.guild,
       when: function (c) { return c.overdueTasks > 0; },
       msg: function (c) { return 'A task on ' + (c.overdueProject ? c.overdueProject.name : 'one of your projects') + ' is overdue. It is usually smaller than it looks.'; } },
-
-    // --- 3. Main Story quest -------------------------------------
-    // The daily board no longer carries career work, so the Main Story
-    // tier points at the campaign milestone itself.
-    { id: 'main_morning', tier: 3, expr: 'pleased', act: A.career,
-      when: function (c) { return c.mission && c.mission.milestone && c.morning; },
-      msg: function (c) { return 'Morning is the cheapest time to move the Main Story. Next: ' + c.mission.milestone.name + '.'; } },
-    { id: 'main_open', tier: 3, expr: 'neutral', act: A.career,
-      when: function (c) { return c.mission && c.mission.milestone; },
-      msg: function (c) { return 'Your next Main Story milestone is "' + c.mission.milestone.name + '". Write yourself one quest toward it.'; } },
-    { id: 'main_none', tier: 3, expr: 'focused', act: A.quests,
-      when: function (c) { return c.mission && !c.mission.milestone; },
-      msg: function () { return 'The current chapter is complete. Open the Career Guild and start the next one.'; } },
 
     // --- 4. Today's Quests close to done ---------------------------
     { id: 'q_one_left', tier: 4, expr: 'pleased', act: A.quests,
@@ -283,26 +245,6 @@
     { id: 'q_none_yet_eve', tier: 4, expr: 'concerned', act: A.quests,
       when: function (c) { return c.questsDone === 0 && c.evening; },
       msg: function () { return 'Evening, and nothing ticked off yet. Take the lightest quest on the board.'; } },
-
-    // --- 5. Neglected career skill -------------------------------
-    { id: 'career_idle_long', tier: 5, expr: 'concerned', act: A.career,
-      when: function (c) { return c.daysSinceCareer >= 7; },
-      msg: function () { return 'The Career Campaign has been quiet for a week. One short skill quest restarts it.'; } },
-    { id: 'career_idle', tier: 5, expr: 'focused', act: A.career,
-      when: function (c) { return c.daysSinceCareer >= 3; },
-      msg: function (c) { return 'Your Career Campaign has been inactive for ' + days(c.daysSinceCareer) + '. Complete one short skill quest today.'; } },
-    { id: 'skill_weak', tier: 5, expr: 'neutral', act: A.career,
-      when: function (c) { return c.neglectedSkill && c.neglectedSkill.xp === 0; },
-      msg: function (c) { return c.neglectedSkill.name + ' is still at zero. Even one session puts it on the board.'; } },
-    { id: 'skill_lagging', tier: 5, expr: 'neutral', act: A.career,
-      when: function (c) { return c.neglectedSkill && c.neglectedSkill.level <= 2; },
-      msg: function (c) { return c.neglectedSkill.name + ' is your thinnest skill right now. Worth an hour this week.'; } },
-    { id: 'chapter_progress', tier: 5, expr: 'pleased', act: A.career,
-      when: function (c) { return c.mission && c.mission.progress.pct >= 60 && c.mission.progress.pct < 100; },
-      msg: function (c) { return c.mission.chapter.name + ' is ' + c.mission.progress.pct + '% done. The last stretch is the cheapest.'; } },
-    { id: 'chapter_next', tier: 5, expr: 'neutral', act: A.career,
-      when: function (c) { return c.mission && c.mission.milestone; },
-      msg: function (c) { return 'Next milestone: ' + c.mission.milestone.name + '.'; } },
 
     // --- 6. Social plans -----------------------------------------
     { id: 'social_today', tier: 6, expr: 'pleased', act: A.tavern,
@@ -411,10 +353,10 @@
     { id: 'gen_smallest', tier: 9, expr: 'neutral', act: A.quests,
       when: function () { return true; },
       msg: function () { return 'When the day looks heavy, do the smallest quest first. Momentum is the point.'; } },
-    { id: 'gen_portfolio', tier: 9, expr: 'focused', act: A.career,
+    { id: 'gen_portfolio', tier: 9, expr: 'focused', act: A.quests,
       when: function () { return true; },
       msg: function () { return 'Unpublished work does not count. Ten minutes of tidying a project moves the campaign.'; } },
-    { id: 'gen_network', tier: 9, expr: 'neutral', act: A.career,
+    { id: 'gen_network', tier: 9, expr: 'neutral', act: A.quests,
       when: function () { return true; },
       msg: function () { return 'One message to one person in finance is a complete quest. It does not need to be clever.'; } },
     { id: 'gen_review', tier: 9, expr: 'neutral', act: A.hero,
@@ -423,7 +365,7 @@
     { id: 'gen_rest', tier: 9, expr: 'sleepy', act: A.quests,
       when: function () { return true; },
       msg: function () { return 'A deliberate rest day is a quest too. Choosing it is different from drifting into it.'; } },
-    { id: 'gen_excel', tier: 9, expr: 'focused', act: A.career,
+    { id: 'gen_excel', tier: 9, expr: 'focused', act: A.quests,
       when: function () { return true; },
       msg: function () { return 'Ten minutes of Excel shortcuts compounds faster than almost anything else you could do.'; } },
     { id: 'gen_sleep', tier: 9, expr: 'sleepy', act: A.spring,

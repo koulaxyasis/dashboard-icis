@@ -138,7 +138,7 @@
     <div id="oQuests"></div>
 
     <div class="sec"><span class="sec-t">Next Up</span><span class="sec-m">closest to unlocking</span></div>
-    <div class="grid g2" id="oNext"></div>
+    <div class="grid" id="oNext"></div>
 
     <div class="sec"><span class="sec-t">Disciplines</span><span class="sec-m" id="oDiscMeta"></span></div>
     <div class="grid auto" id="oDisc"></div>
@@ -148,8 +148,6 @@
   <div class="panel" id="p-disciplines">
     <div class="sec" style="margin-top:14px"><span class="sec-t">All Disciplines</span><span class="sec-m" id="dMeta"></span></div>
     <div class="grid auto" id="dList"></div>
-    <div class="sec"><span class="sec-t">Career Skills</span><span class="sec-m">from the Career Guild</span></div>
-    <div class="grid auto" id="dSkills"></div>
   </div>
 
   <!-- ===== ACHIEVEMENTS ===== -->
@@ -209,7 +207,7 @@
 <script>
 (function () {
   'use strict';
-  var GS = window.GameState, QE = window.QuestEngine, CD = window.CareerData,
+  var GS = window.GameState, QE = window.QuestEngine,
       UI = window.UI, HA = window.HeroArt, QL = window.QuestLibrary;
   var $ = function (id) { return document.getElementById(id); };
   var st = document.createElement('style'); st.textContent = HA.CSS; document.head.appendChild(st);
@@ -237,7 +235,6 @@
     });
     // Today's Quests kept, day by day (the Daily Quests above are history).
     Object.keys(s.planArchive || {}).forEach(function (d) { questsDone += Number(s.planArchive[d].d) || 0; });
-    var chaptersDone = CD.CHAPTERS.filter(function (c) { return CD.chapterProgress(s, c).complete; }).length;
     var projects = GS.readJSON('pm:projects', []) || [];
     var bossesSlain = (Array.isArray(projects) ? projects : []).filter(function (p) { return p && p.status === 'done'; }).length;
     var memories = (s.social.memories || []).length;
@@ -249,9 +246,6 @@
       { id:'q500',        ic:'star',   n:'Legend of the Board', d:'Complete 500 quests',        have:questsDone,   need:500 },
       { id:'career10',    ic:'career', n:'Apprentice Analyst', d:'Complete 10 career quests',   have:careerQuests, need:10 },
       { id:'career50',    ic:'career', n:'Guild Regular',    d:'Complete 50 career quests',     have:careerQuests, need:50 },
-      { id:'ch1',         ic:'book',   n:'First Seal',       d:'Finish a campaign chapter',     have:chaptersDone, need:1 },
-      { id:'ch5',         ic:'book',   n:'Half the Story',   d:'Finish 5 campaign chapters',    have:chaptersDone, need:5 },
-      { id:'ch10',        ic:'trophy', n:'Storyline Complete', d:'Finish all 10 chapters',      have:chaptersDone, need:10 },
       { id:'boss1',       ic:'skull',  n:'Bossbreaker',      d:'Finish a project',              have:bossesSlain,  need:1 },
       { id:'boss5',       ic:'skull',  n:'Guild Champion',   d:'Finish 5 projects',             have:bossesSlain,  need:5 },
       { id:'streak7',     ic:'flame',  n:'Seven Days',       d:'A 7-day streak',                have:streak,       need:7 },
@@ -367,7 +361,6 @@
     // Nearest achievement + next cosmetic unlock.
     var ach = achievements().filter(function (a) { return !a.unlocked; })
       .sort(function (a, b) { return b.pct - a.pct; })[0];
-    var nextChapter = CD.CHAPTERS.filter(function (ch) { return !CD.chapterProgress(s, ch).complete; })[0];
     $('oNext').innerHTML =
       (ach ? '<div class="card pad"><div class="lore">Nearest achievement</div>' +
         '<div style="font-size:14px;font-weight:700;color:var(--text);margin:4px 0 2px">' + UI.esc(ach.n) + '</div>' +
@@ -375,15 +368,7 @@
         '<div style="margin-top:8px">' + UI.bar(ach.pct) + '</div>' +
         '<div style="font-family:var(--mono);font-size:10.5px;color:var(--gold);margin-top:5px">' +
           UI.fmt(ach.have) + ' / ' + UI.fmt(ach.need) + '</div></div>'
-        : '<div class="card pad"><div class="lore">Achievements</div><div class="sub">All unlocked.</div></div>') +
-      (nextChapter ? '<div class="card pad"><div class="lore">Next unlock</div>' +
-        '<div style="font-size:14px;font-weight:700;color:var(--text);margin:4px 0 2px">' +
-          UI.esc(nextChapter.reward.title) + '</div>' +
-        '<div class="sub">Title + border, from finishing ' + UI.esc(nextChapter.name) + '</div>' +
-        '<div style="margin-top:8px">' + UI.bar(CD.chapterProgress(s, nextChapter).pct / 100) + '</div>' +
-        '<div style="font-family:var(--mono);font-size:10.5px;color:var(--gold);margin-top:5px">' +
-          CD.chapterProgress(s, nextChapter).pct + '% of the chapter</div></div>'
-        : '<div class="card pad"><div class="lore">Next unlock</div><div class="sub">Campaign complete.</div></div>');
+        : '<div class="card pad"><div class="lore">Achievements</div><div class="sub">All unlocked.</div></div>');
 
     $('oDisc').innerHTML = t.disciplines.map(discCard).join('');
     $('oDiscMeta').textContent = 'total ' + UI.fmt(t.totalXp) + ' XP';
@@ -391,17 +376,9 @@
 
   /* ---------------- disciplines tab ---------------- */
   function renderDisciplines() {
-    var t = GS.totals(), s = GS.get();
+    var t = GS.totals();
     $('dList').innerHTML = t.disciplines.map(discCard).join('');
     $('dMeta').textContent = t.disciplines.length + ' tracked';
-    $('dSkills').innerHTML = CD.skillTotals(s).map(function (sk) {
-      return '<div class="card disc"><div class="disc-top">' +
-        '<span style="color:' + sk.color + '">' + UI.icon('bolt', 17) + '</span>' +
-        '<span class="disc-n"><div class="disc-name">' + UI.esc(sk.name) + '</div></span>' +
-        '<span class="disc-lv" style="color:' + sk.color + ';background:' + sk.color + '1f;border:1px solid ' + sk.color + '44">LV ' + sk.level + '</span>' +
-      '</div>' + UI.bar(sk.pct, sk.color) +
-      '<div class="disc-foot"><span>' + UI.fmt(sk.xp) + ' XP</span><span>' + sk.into + '/' + sk.need + '</span></div></div>';
-    }).join('');
   }
 
   /* ---------------- achievements tab ---------------- */
@@ -411,7 +388,7 @@
     $('titles').innerHTML = titles.length ? ('<button class="cos-b' + (!s.player.title ? ' on' : '') + '" data-title="">None</button>' +
       titles.map(function (t) {
         return '<button class="cos-b' + (s.player.title === t ? ' on' : '') + '" data-title="' + UI.esc(t) + '">' + UI.esc(t) + '</button>';
-      }).join('')) : '<div class="sub">Titles unlock by finishing campaign chapters.</div>';
+      }).join('')) : '<div class="sub">No titles unlocked.</div>';
     $('tiMeta').textContent = titles.length + ' unlocked';
 
     var list = achievements().slice().sort(function (a, b) {

@@ -35,8 +35,7 @@ var GS = window.GameState, QE = window.QuestEngine, HA = window.HeroArt;
 // Containers that MUST have content. If a page's script throws mid-render
 // these stay empty, which is the signal we key on.
 var PAGES = {
-  '../index.html':        ['bName','story','plannerQuests','world','camp','social','reward'],
-  '../career.html':       ['mission','chapters','skills'],
+  '../index.html':        ['bName','plannerQuests','world','social','reward'],
   '../planner.html':      ['today','board','lines','review'],
   '../elements.html':     ['radar','verdict','bars','els'],
   '../tavern.html':       ['plans','people','suggestions','memories','stXp'],
@@ -97,6 +96,9 @@ function probe(page, ids) {
         }
         chk(page + ' :: hud visible', visible('icisHud'));
         if (!NO_NAV[page]) chk(page + ' :: nav visible', visible('icisNav'));
+        // The Career Guild page was removed: nothing may still link to it.
+        chk(page + ' :: no link to the removed Career page', !d.querySelector('a[href*="career.html"]'));
+        if (!NO_NAV[page]) eq(page + ' :: nav tabs', d.querySelectorAll('#icisNav a').length, 4);
 
         // 3. the HUD must agree with the shared state on every page
         var orb = d.getElementById('hudOrb');

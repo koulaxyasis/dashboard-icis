@@ -32,10 +32,6 @@
 .xp-k { font-size:10px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:var(--text-3); }
 .xp-n { font-family:var(--mono); font-size:11px; color:var(--text-2); }
 
-/* ---- main story ---- */
-.story { padding:17px; border-color:rgba(233,190,110,.26); }
-.story-t { font-size:18px; font-weight:700; color:var(--text); margin:5px 0 3px; letter-spacing:-.015em; }
-.story-cta { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
 
 /* quest card styles now live in quest-ui.js, shared with the War Room */
 
@@ -49,8 +45,8 @@
 .loc-p { font-size:10.5px; color:var(--text-3); margin-top:2px; }
 .loc-v { font-family:var(--mono); font-size:10.5px; margin-top:7px; }
 
-/* career / tavern / reward: three across on wide screens, stacked on a phone */
-.side { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:0 10px; margin-top:8px; }
+/* tavern / reward: side by side on wide screens, stacked on a phone */
+.side { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; margin-top:8px; }
 .side > div { display:flex; flex-direction:column; }
 .side .card.mini { flex:1; }
 @media (max-width:760px){ .side{ grid-template-columns:1fr; } }
@@ -99,19 +95,10 @@
   <!-- 9 — Nova -->
   <div id="novaMount" style="margin-top:10px"></div>
 
-  <!-- 3,4 — Main Story + Continue Quest -->
-  <div class="sec"><span class="sec-t">Main Story</span><span class="sec-m" id="storyMeta"></span></div>
-  <section class="card ornate story" id="story"></section>
-
   <!-- the War Room's Today's Quests, the same list as on planner.html -->
   <div id="plannerQuests"></div>
 
   <div class="side">
-    <div>
-      <!-- 7 — career campaign progress -->
-      <div class="sec"><span class="sec-t">Career Campaign</span><span class="sec-m" id="campMeta"></span></div>
-      <a class="card mini" href="career.html" style="display:block;text-decoration:none" id="camp"></a>
-    </div>
     <div>
       <!-- 8 — upcoming social plan -->
       <div class="sec"><span class="sec-t">Tavern</span><span class="sec-m">next plan</span></div>
@@ -165,7 +152,7 @@
 <script>
 (function () {
   'use strict';
-  var GS = window.GameState, QE = window.QuestEngine, CD = window.CareerData,
+  var GS = window.GameState, QE = window.QuestEngine,
       UI = window.UI, HA = window.HeroArt;
   var $ = function (id) { return document.getElementById(id); };
 
@@ -195,45 +182,9 @@
       : 'Level ' + t.level + ' · maximum rank';
   }
 
-  /* ---------- main story ---------- */
-  function renderStory() {
-    var s = GS.get();
-    var m = CD.currentMission(s);
-    // Career quests are hand-written in the War Room, so the Main Story
-    // chip shows the next campaign milestone rather than a quest.
-    var dl = m.progress.deadline;
-    var days = dl ? GS.daysBetween(GS.todayKey(), dl) : null;
-
-    $('story').innerHTML =
-      '<span class="lore">Chapter ' + m.chapter.n + ' · ' + UI.esc(m.chapter.lore) + '</span>' +
-      '<div class="story-t">' + UI.esc(m.milestone ? m.milestone.name : m.chapter.name) + '</div>' +
-      '<div class="sub">' + UI.esc(m.chapter.name) + ' — ' + UI.esc(m.chapter.objective) + '</div>' +
-      '<div style="margin-top:12px">' + UI.bar(m.progress.pct / 100) + '</div>' +
-      '<div class="banner-meta" style="margin-top:10px">' +
-        '<span class="chip on">' + m.progress.pct + '% complete</span>' +
-        (days != null ? '<span class="chip ' + (days < 0 ? 'bad' : days <= 3 ? 'on' : '') + '">' +
-          (days < 0 ? 'overdue' : 'due in ' + days + 'd') + '</span>' : '') +
-        (m.milestone ? '<span class="chip">next: ' + UI.esc(m.milestone.name) + '</span>' : '') +
-      '</div>' +
-      '<div class="story-cta">' +
-        '<a class="btn gold" href="career.html">Continue Quest ' + UI.icon('arrow', 15) + '</a>' +
-        '<a class="btn" href="guild.html">Projects</a>' +
-      '</div>';
-    $('storyMeta').textContent = m.chapter.name;
-  }
-
   /* ---------- side cards ---------- */
   function renderSide() {
-    var s = GS.get(), t = GS.totals();
-
-    var done = CD.CHAPTERS.filter(function (ch) { return CD.chapterProgress(s, ch).complete; }).length;
-    var m = CD.currentMission(s);
-    $('camp').innerHTML =
-      '<div class="mini-t">' + UI.esc(m.chapter.name) + '</div>' +
-      '<div class="mini-s">Chapter ' + m.chapter.n + ' of 10 · Career LV ' + t.byId.career.level + '</div>' +
-      '<div style="margin-top:9px">' + UI.bar(done / CD.CHAPTERS.length) + '</div>' +
-      '<div class="mini-s" style="margin-top:6px">' + done + ' chapters complete</div>';
-    $('campMeta').textContent = done + '/10';
+    var s = GS.get();
 
     var plans = (s.social.plans || []).filter(function (p) { return !p.done && p.date >= GS.todayKey(); })
       .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -259,7 +210,6 @@
   function renderWorld() {
     var t = GS.totals();
     var stat = {
-      career: function () { return 'LV ' + t.byId.career.level; },
       // Read-only peek at the Planner's own key: today's must-dos kept.
       planner: function () {
         var p = GS.readJSON('planner:v1', null), today = GS.todayKey();
@@ -307,7 +257,7 @@
   }
 
   function renderAll() {
-    renderBanner(); renderStory();
+    renderBanner();
     if (plan) plan.redraw();
     renderSide(); renderWorld();
   }

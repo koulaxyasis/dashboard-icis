@@ -114,16 +114,19 @@
   function renderExplain() {
     var counts = {};
     N.RULES.forEach(function (r) { counts[r.tier] = (counts[r.tier] || 0) + 1; });
-    var TIERS = ['', 'Urgent deadline (≤3 days)', 'Overdue career or project task', 'Unfinished Main Story quest',
-      'Daily quests close to completion', 'Neglected career skill', 'Upcoming social plan',
+    // Tiers 1, 3 and 5 were career-only and left with the Career Guild page.
+    var TIERS = ['', '', 'Overdue project task', '',
+      "Today's Quests close to completion", '', 'Upcoming social plan',
       'Fitness, hydration, caffeine, recovery', 'Positive feedback on recent progress', 'General suggestion'];
+    var shown = TIERS.map(function (label, tier) { return { label: label, tier: tier }; })
+      .filter(function (x) { return x.label && counts[x.tier]; });
     $('explain').innerHTML =
       'Nova reads your saved data, walks an ordered list of <strong>' + N.templateCount + ' rules</strong>, ' +
       'and shows the single highest-priority message that matches. She never repeats a template within three days, ' +
       'and she takes the time of day into account.<br><br>' +
       '<strong>Priority order</strong><br>' +
-      TIERS.slice(1).map(function (label, i) {
-        return (i + 1) + '. ' + label + ' <span style="color:var(--text-3)">(' + (counts[i + 1] || 0) + ' templates)</span>';
+      shown.map(function (x, i) {
+        return (i + 1) + '. ' + x.label + ' <span style="color:var(--text-3)">(' + counts[x.tier] + ' templates)</span>';
       }).join('<br>') +
       '<br><br><strong>What Nova is not.</strong> She is not an AI and does not think. ' +
       'There is no model, no API key and no request leaving your browser — every message above is a ' +

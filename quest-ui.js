@@ -179,8 +179,7 @@
       var empty = '';
       if (!v.items.length && !er.total) {
         empty = '<div class="empty">' + (v.total ? 'Nothing light on today’s list.'
-          : 'No must-dos picked for today. <a href="planner.html">Pick up to five in the War Room</a>' +
-            ' or add some on the <a href="elements.html">Elements</a> page.') + '</div>';
+          : 'No must-dos picked for today. <a href="planner.html">Add or pick up to five in the War Room</a>.') + '</div>';
       }
       listEl.innerHTML = note + v.items.map(row).join('') + er.html + empty;
     }

@@ -61,7 +61,6 @@
   // ---------------------------------------------------------------
   var WORLD = [
     { key: 'hub',     href: 'index.html',     lore: 'Adventurer Hub',    practical: 'Home',            icon: 'star',     color: '#E9BE6E' },
-    { key: 'career',  href: 'career.html',    lore: 'Career Guild',      practical: 'Career',          icon: 'career',   color: '#E9BE6E' },
     { key: 'planner', href: 'planner.html',   lore: 'War Room',          practical: 'Planner',         icon: 'planner',  color: '#F0A868' },
     { key: 'elements',href: 'elements.html',  lore: 'Four Elements',     practical: 'Daily Balance',   icon: 'elements', color: '#9FC9C2' },
     { key: 'guild',   href: 'guild.html',     lore: "Adventurer's Guild",practical: 'Projects',        icon: 'guild',    color: '#A78BFA' },
@@ -76,7 +75,7 @@
   ];
 
   // Bottom nav keeps to five so the tap targets stay usable on a phone.
-  var NAV = ['hub', 'planner', 'career', 'guild', 'hero'];
+  var NAV = ['hub', 'planner', 'guild', 'hero'];
 
   // ---------------------------------------------------------------
   // Theme

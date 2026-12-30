@@ -43,7 +43,7 @@
   // Disciplines — one per world location.
   // ---------------------------------------------------------------
   var DISCIPLINES = [
-    { id: 'career',    name: 'Career',     lore: 'Career Guild',       practical: 'Certifications & job hunt', color: '#E9BE6E', page: 'career.html' },
+    { id: 'career',    name: 'Career',     lore: 'Career Guild',       practical: 'Certifications & job hunt', color: '#E9BE6E', page: 'planner.html' },
     { id: 'arcana',    name: 'Craft',      lore: "Adventurer's Guild", practical: 'Projects & deliverables',   color: '#A78BFA', page: 'guild.html' },
     { id: 'resolve',   name: 'Resolve',    lore: 'War Room',           practical: 'Daily goals & habits',      color: '#FBBF24', page: 'planner.html' },
     { id: 'might',     name: 'Might',      lore: 'Training Grounds',   practical: 'Gym & training',            color: '#F87171', page: 'gym.html' },
