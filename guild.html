@@ -386,6 +386,19 @@ main {
 }
 .pm-task-add-row .pm-input { flex: 1; padding: 7px 10px; font-size: 12px; }
 .pm-task-add-row input[type="date"] { flex: none; width: 130px; }
+.pm-task-range { max-width: 100%; min-width: 0; }
+.pm-task-range .pm-date-edit { width: 104px; flex: 0 1 104px; min-width: 0; }
+.pm-task-add-range { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.pm-task.overdue .pm-task-start { color: inherit; }
+@media (max-width: 600px) {
+  .pm-task-add-row { flex-wrap: wrap; }
+  .pm-task-add-row .pm-task-add-name { flex: 1 1 100%; }
+  .pm-task-add-range { flex: 1 1 auto; }
+  .pm-task-add-range input[type="date"] { flex: 1; width: auto; min-width: 0; }
+  /* Tapping the field opens the picker on phones; the icon only crowds the date out. */
+  .pm-task-range .pm-date-edit { padding: 1px 2px; }
+  .pm-task-range .pm-date-edit::-webkit-calendar-picker-indicator { display: none; }
+}
 .pm-task-add-btn {
   font-size: 12px;
   padding: 7px 11px;
@@ -630,6 +643,7 @@ main {
       tasks: (Array.isArray(p.tasks) ? p.tasks : []).map(t => ({
         id: t.id, name: t.name || '',
         status: TASK_STATUS_ORDER.includes(t.status) ? t.status : 'not_started',
+        startDate: t.startDate || '',
         dueDate: t.dueDate || '',
         notes: t.notes || '',
         createdAt: t.createdAt || 0
@@ -720,12 +734,22 @@ main {
     setProjects(items);
     render();
   }
-  function updateTaskDate(projectId, taskId, value) {
+  // A task runs from startDate to dueDate (the end). Either can be blank.
+  // Moving one past the other drags the other along, so the range never
+  // runs backwards.
+  function updateTaskDate(projectId, taskId, field, value) {
     const items = getProjects();
     const p = items.find(p => p.id === projectId);
     const t = p && p.tasks.find(t => t.id === taskId);
     if (!t) return;
-    t.dueDate = String(value || '').trim();
+    const v = String(value || '').trim();
+    if (field === 'startDate') {
+      t.startDate = v;
+      if (v && t.dueDate && t.dueDate < v) t.dueDate = v;
+    } else {
+      t.dueDate = v;
+      if (v && t.startDate && t.startDate > v) t.startDate = v;
+    }
     setProjects(items);
     render();
   }
@@ -743,14 +767,16 @@ main {
   }
 
   // ---- task actions ----
-  function addTask(projectId, name, dueDate) {
+  function addTask(projectId, name, startDate, dueDate) {
     const v = String(name || '').trim();
     if (!v) return;
     const items = getProjects();
     const p = items.find(p => p.id === projectId);
     if (!p) return;
     const id = 't_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    p.tasks.push({ id, name: v, status: 'not_started', dueDate: String(dueDate || '').trim(), notes: '', createdAt: Date.now() });
+    let start = String(startDate || '').trim(), end = String(dueDate || '').trim();
+    if (start && end && start > end) { const x = start; start = end; end = x; }
+    p.tasks.push({ id, name: v, status: 'not_started', startDate: start, dueDate: end, notes: '', createdAt: Date.now() });
     setProjects(items);
     expandedProjects.add(projectId);
     render();
@@ -829,7 +855,11 @@ main {
         <div class="pm-task-body">
           <div class="pm-task-name" title="Click to rename">${escapeHtml(t.name)}</div>
           <div class="pm-task-meta">
-            <input type="date" class="pm-date-edit pm-task-due" data-action="edit-task-due" data-pid="${projectId}" data-tid="${t.id}" value="${t.dueDate || ''}" title="Due date" />
+            <span class="pm-date-edit-wrap pm-task-range">
+              <input type="date" class="pm-date-edit pm-task-start" data-action="edit-task-start" data-pid="${projectId}" data-tid="${t.id}" value="${t.startDate || ''}" title="Start date" aria-label="Task start date" />
+              <span class="pm-date-arrow">→</span>
+              <input type="date" class="pm-date-edit pm-task-due" data-action="edit-task-due" data-pid="${projectId}" data-tid="${t.id}" value="${t.dueDate || ''}" title="End date" aria-label="Task end date" />
+            </span>
             <button class="pm-status-pill status-${t.status}" data-action="cycle-task-status" data-pid="${projectId}" data-tid="${t.id}">${TASK_STATUS_LABEL[t.status]}</button>
             <button class="pm-task-notes-btn${hasNotes ? ' has-notes' : ''}${notesOpen ? ' is-open' : ''}" data-action="toggle-task-notes" data-tid="${t.id}" aria-label="Task notes" title="Notes">📝</button>
           </div>
@@ -876,7 +906,11 @@ main {
             ${tasksHtml}
             <div class="pm-task-add-row">
               <input type="text" class="pm-input pm-task-add-name" placeholder="Task name" autocomplete="off" spellcheck="false" />
-              <input type="date" class="pm-input pm-task-add-due" />
+              <span class="pm-task-add-range">
+                <input type="date" class="pm-input pm-task-add-start" title="Start date" aria-label="New task start date" />
+                <span class="pm-date-arrow">→</span>
+                <input type="date" class="pm-input pm-task-add-due" title="End date" aria-label="New task end date" />
+              </span>
               <button class="pm-task-add-btn" data-action="add-task" data-id="${p.id}">+ Add task</button>
             </div>
           </div>
@@ -961,7 +995,8 @@ main {
     else if (action === 'del-task') deleteTask(btn.dataset.pid, btn.dataset.tid);
     else if (action === 'add-task') {
       const row = btn.closest('.pm-task-add-row');
-      addTask(btn.dataset.id, row.querySelector('.pm-task-add-name').value, row.querySelector('.pm-task-add-due').value);
+      addTask(btn.dataset.id, row.querySelector('.pm-task-add-name').value,
+        row.querySelector('.pm-task-add-start').value, row.querySelector('.pm-task-add-due').value);
     }
   });
 
@@ -998,7 +1033,8 @@ main {
     const action = el.dataset.action;
     if (action === 'edit-start') updateProjectDate(el.dataset.id, 'startDate', el.value);
     else if (action === 'edit-end') updateProjectDate(el.dataset.id, 'endDate', el.value);
-    else if (action === 'edit-task-due') updateTaskDate(el.dataset.pid, el.dataset.tid, el.value);
+    else if (action === 'edit-task-start') updateTaskDate(el.dataset.pid, el.dataset.tid, 'startDate', el.value);
+    else if (action === 'edit-task-due') updateTaskDate(el.dataset.pid, el.dataset.tid, 'dueDate', el.value);
     else if (action === 'edit-project-notes') updateProjectNotes(el.dataset.id, el.value);
     else if (action === 'edit-task-notes') updateTaskNotes(el.dataset.pid, el.dataset.tid, el.value);
   });
