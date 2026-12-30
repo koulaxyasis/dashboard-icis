@@ -67,16 +67,7 @@
 .it.pl .it-box { cursor:default; border-style:dashed; }
 .it.pl.done .it-box { border-style:solid; }
 .it.pl .it-t { cursor:default; }
-.sugs { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-.sug { border:1px dashed var(--line-2); background:transparent; color:var(--text-2); font:inherit; font-size:11.5px;
-  padding:6px 9px; border-radius:999px; cursor:pointer; text-align:left; }
-.sug:hover { border-color:var(--c); color:var(--text); }
-.add { display:flex; gap:6px; margin-top:10px; }
-.add input { flex:1; min-width:0; padding:8px 10px; font-size:13px; }
-.add .btn { flex:none; }
-
-/* Phones zoom into any field under 16px when it takes focus. */
-@media (max-width:600px) { .add input { font-size:16px; } }
+.el-empty a { color:var(--gold); text-decoration:none; font-weight:600; }
 </style>
 </head>
 <body data-icis>
@@ -119,7 +110,7 @@
   // Definitions, storage and tick rules are shared with Today's Quests on
   // the Hub and the War Room: see elements-core.js.
   var EC = window.ElementsCore, EL = EC.EL, ORDER = EC.ORDER, CARD_ORDER = EC.CARD_ORDER, KEY = EC.KEY;
-  var symbol = EC.symbol, symSvg = EC.symSvg, uid = EC.uid;
+  var symbol = EC.symbol, symSvg = EC.symSvg;
   var load = EC.read;
   var state = load();
   function persist() { EC.write(state); }
@@ -173,11 +164,9 @@
   function renderEls(sc) {
     var t = ticks();
     $('els').innerHTML = CARD_ORDER.map(function (e) {
-      var d = EL[e], list = itemsOf(e), have = {};
+      var d = EL[e], list = itemsOf(e);
       var quests = EC.units(state)[e].filter(function (u) { return u.src === 'planner'; });
       var fed = list.length + quests.length;
-      list.forEach(function (it) { have[it.text.toLowerCase()] = true; });
-      var sugs = d.sugs.filter(function (s) { return !have[s.toLowerCase()]; });
       return '<section class="card el' + (editing ? ' editing' : '') + '" style="--c:' + d.hex + '">' +
         '<div class="el-h"><span class="el-sym">' + symSvg(e, 30) + '</span>' +
           '<div class="el-id"><div class="el-n">' + d.name + '</div><div class="el-t">' + d.tag + '</div></div>' +
@@ -194,18 +183,16 @@
               '<span class="it-t" data-act="tick" data-id="' + esc(it.id) + '">' + esc(it.text) + '</span>' +
               '<button class="it-x" data-act="del" data-id="' + esc(it.id) + '" aria-label="Remove ' + esc(it.text) + '">' + UI.icon('close', 15) + '</button>' +
             '</div>';
-          }).join('') : '<div class="el-empty">Nothing listed for ' + d.name + ' yet.</div>') +
+          }).join('') : '') +
+          // Quests are added in one place: the War Room, with their element.
+          (fed ? '' : '<div class="el-empty">Nothing for ' + d.name + ' today. <a href="planner.html">Add a quest</a> with the ' +
+            d.name + ' element in the War Room.</div>') +
           (quests.length ? '<div class="el-sub">From today’s quests · <a href="planner.html">tick in the War Room</a></div>' +
             quests.map(function (u) {
               return '<div class="it pl' + (u.done ? ' done' : '') + '">' +
                 '<span class="it-box" role="img" aria-label="' + (u.done ? 'Done' : 'Not done yet') + '">' + UI.icon('check', 13) + '</span>' +
                 '<span class="it-t">' + esc(u.text) + '</span></div>';
             }).join('') : '') +
-          (sugs.length && (list.length < 2 || editing) ? '<div class="sugs">' + sugs.map(function (s) {
-            return '<button class="sug" data-act="sug" data-el="' + e + '" data-text="' + esc(s) + '">+ ' + esc(s) + '</button>';
-          }).join('') + '</div>' : '') +
-          '<div class="add"><input data-add="' + e + '" maxlength="120" autocomplete="off" placeholder="Add to ' + d.name + '…" aria-label="Add a ' + d.name + ' item">' +
-          '<button class="btn sm" data-act="add" data-el="' + e + '" aria-label="Add">' + UI.icon('plus', 14) + '</button></div>' +
         '</div>' +
       '</section>';
     }).join('');
@@ -214,13 +201,12 @@
   }
 
   function render() {
-    // Keep a half-typed entry (and its focus) across a re-render.
-    var a = document.activeElement, focusEl = a && a.getAttribute ? a.getAttribute('data-add') : null, typed = {};
-    Array.prototype.forEach.call(document.querySelectorAll('[data-add]'), function (i) { if (i.value) typed[i.getAttribute('data-add')] = i.value; });
+    // Lists can no longer be added to here, so Edit (delete) only shows
+    // while there are older list items left to remove.
+    if (!state.items.length) editing = false;
     var sc = scores();
     renderRadar(sc); renderVerdict(sc); renderEls(sc);
-    Object.keys(typed).forEach(function (k) { var i = document.querySelector('[data-add="' + k + '"]'); if (i) i.value = typed[k]; });
-    if (focusEl) { var f = document.querySelector('[data-add="' + focusEl + '"]'); if (f) f.focus(); }
+    $('editBtn').hidden = !state.items.length;
     $('editBtn').textContent = editing ? 'Done' : 'Edit lists';
     $('editBtn').classList.toggle('gold', editing);
   }
@@ -228,14 +214,6 @@
   // ---------------------------------------------------------------
   // Actions
   // ---------------------------------------------------------------
-  function addItem(e, text) {
-    text = String(text || '').trim().slice(0, 120);
-    if (!text || !EL[e]) return false;
-    state.items.push({ id: uid(), el: e, text: text });
-    persist();
-    return true;
-  }
-
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('[data-act]');
     if (!b) return;
@@ -251,18 +229,6 @@
       Object.keys(state.days).forEach(function (k) { delete state.days[k][id]; });
       persist(); render(); return;
     }
-    if (act === 'sug') { if (addItem(b.getAttribute('data-el'), b.getAttribute('data-text'))) render(); return; }
-    if (act === 'add') {
-      var e = b.getAttribute('data-el'), input = document.querySelector('[data-add="' + e + '"]');
-      if (addItem(e, input.value)) { input.value = ''; render(); var f = document.querySelector('[data-add="' + e + '"]'); if (f) f.focus(); }
-    }
-  });
-  document.addEventListener('keydown', function (ev) {
-    var t = ev.target;
-    if (ev.key !== 'Enter' || !t.matches || !t.matches('[data-add]')) return;
-    ev.preventDefault();
-    var e = t.getAttribute('data-add');
-    if (addItem(e, t.value)) { t.value = ''; render(); }
   });
   document.addEventListener('toggle', function (ev) {
     var d = ev.target;

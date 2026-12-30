@@ -47,25 +47,26 @@ function open(page, width) {
     chk('each card explains its element', qa('.el-what').every(function (p) { return p.textContent.length > 60; }));
     chk('radar drawn with four symbols', qa('#radar polygon').length >= 5);
     chk('empty map says so', /empty/.test(q('#verdict').textContent));
-    chk('suggestions offered on empty lists', qa('.sug').length >= 12);
+    // ---- quests are added in the War Room, not here
+    chk('no add box or suggestions on the cards', !q('[data-add]') && !q('.sug') && !q('[data-act="add"]'));
+    eq('empty cards point to the War Room', qa('.el-empty a[href="planner.html"]').length, 4);
+    chk('no Edit button with nothing listed', q('#editBtn').hidden);
+    eq('still stores nothing', localStorage.getItem('elements:v1'), 'null');
+    f.remove();
 
-    // ---- a suggestion adds an item to that element
-    q('.sug[data-el="water"]').click();
-    eq('suggestion added one item', data().items.length, 1);
-    eq('  under water', data().items[0].el, 'water');
-
-    // ---- typing + Enter adds to the right list
-    var inp = q('[data-add="fire"]');
-    inp.value = 'Finish the INCO summary';
-    inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    eq('typed item added', data().items.length, 2);
-    chk('  under fire, with its text', data().items[1].el === 'fire' && data().items[1].text === 'Finish the INCO summary');
-    chk('  shows in the fire card', /Finish the INCO summary/.test(q('.el[style*="E9825A"]').textContent));
-    q('[data-add="earth"]').value = 'Workout';
-    q('[data-act="add"][data-el="earth"]').click();
-    q('[data-add="air"]').value = 'Read 30 min';
-    q('[data-act="add"][data-el="air"]').click();
-    eq('four items, one per element', data().items.length, 4);
+    // ---- older list items (from before adding moved) still show, tick and delete
+    localStorage.setItem('elements:v1', JSON.stringify({ v: 1, days: {}, items: [
+      { id: 'e_w', el: 'water', text: '20 min meditation, before the phone' },
+      { id: 'e_f', el: 'fire', text: 'Finish the INCO summary' },
+      { id: 'e_e', el: 'earth', text: 'Workout' },
+      { id: 'e_a', el: 'air', text: 'Read 30 min' }
+    ] }));
+    f = await open('../elements.html'); w = f.contentWindow; d = w.document;
+    eq('four items, one per element', qa('.el .it').length, 4);
+    chk('  each in its own card', /Finish the INCO summary/.test(q('.el[style*="E9825A"]').textContent) &&
+      /meditation/.test(q('.el[style*="60A5FA"]').textContent));
+    chk('  a card with items has no empty note', !q('.el[style*="E9825A"] .el-empty'));
+    chk('  the Edit button is back', !q('#editBtn').hidden);
 
     // ---- ticking moves the map
     var fireId = data().items[1].id;

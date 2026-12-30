@@ -30,7 +30,6 @@
       starved: 'No output today. Insight without will stays a daydream: finish one thing.',
       dominant: 'All push, no stillness. This is how burnout arrives.',
       tip: 'finish or ship one thing.',
-      sugs: ['Deep work: one finished output', 'Ship it: submit, publish or send one thing', 'Pushed past my comfort level']
     },
     air: {
       name: 'Air', hex: '#9FC9C2', tag: 'Intellect & clarity',
@@ -38,7 +37,6 @@
       starved: 'No lenses. On autopilot the page looks blank: read or learn one thing.',
       dominant: 'Lots of thinking, little landing. Turn one idea into output.',
       tip: 'read or learn one thing, and ask why.',
-      sugs: ['Learning block: one module, ask “why?”', 'Read 30 min', 'Wrote down one lens or connection']
     },
     water: {
       name: 'Water', hex: '#60A5FA', tag: 'Emotion & depth',
@@ -46,7 +44,6 @@
       starved: 'No stillness. Take 20 quiet minutes before anything else.',
       dominant: 'Stillness without action drifts. Anchor it with one deep block.',
       tip: 'take 20 quiet, phone-free minutes.',
-      sugs: ['20 min meditation, before the phone', 'Phone-free walk or break', 'TikTok under 30 min today', 'Evening stillness + daily review']
     },
     earth: {
       name: 'Earth', hex: '#C9A36B', tag: 'Grounding & stability',
@@ -54,7 +51,6 @@
       starved: 'No ground. Body, sleep and duties come first.',
       dominant: 'The routine runs, but nothing is transforming. Add some fire.',
       tip: 'look after your body, sleep or one duty.',
-      sugs: ['Morning duties + breakfast', 'Workout / movement, 30–40 min', 'Lights out for 7h+ sleep']
     }
   };
 
