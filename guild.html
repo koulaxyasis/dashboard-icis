@@ -165,6 +165,7 @@ main {
 .pm-proj:hover { background: rgba(255,255,255,0.05); }
 .pm-proj.overdue { border-color: rgba(239, 68, 68, 0.35); }
 
+.pm-rank { flex: none; cursor: help; }
 .pm-proj-head {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 12px;
@@ -542,9 +543,6 @@ main {
 
 <main>
 
-  <div class="section-title">Boss Battles</div>
-  <div id="bosses" style="margin-bottom:26px"></div>
-
   <div class="section-title">Project Manager</div>
 
   <div class="pm-card">
@@ -869,12 +867,22 @@ main {
       ${notesOpen ? `<textarea class="pm-notes pm-task-notes" data-action="edit-task-notes" data-pid="${projectId}" data-tid="${t.id}" placeholder="Notes…">${escapeHtml(t.notes || '')}</textarea>` : ''}`;
   }
 
+  // A project's tier, D to S, grows with how much work it holds.
+  function rankFor(taskCount) {
+    if (taskCount >= 12) return 'S';
+    if (taskCount >= 9) return 'A';
+    if (taskCount >= 6) return 'B';
+    if (taskCount >= 3) return 'C';
+    return 'D';
+  }
+
   function renderProject(p, today) {
     const isExpanded = expandedProjects.has(p.id);
     const isDone = p.status === 'done';
     const isOverdue = !isDone && p.endDate && p.endDate < today;
     const pct = completionPct(p);
     const doneCount = p.tasks.filter(t => t.status === 'done').length;
+    const rk = rankFor(p.tasks.length);
 
     const tasksHtml = p.tasks.length
       ? p.tasks.map(t => renderTask(p.id, t, today)).join('')
@@ -885,6 +893,7 @@ main {
         <div class="pm-proj-head" data-action="expand-project" data-id="${p.id}">
           <span class="pm-proj-chevron">▶</span>
           <div class="pm-proj-name">${escapeHtml(p.name)}</div>
+          <span class="rank r-${rk} pm-rank" title="${rk}-tier: ${p.tasks.length} task${p.tasks.length === 1 ? '' : 's'} (D 0–2 · C 3–5 · B 6–8 · A 9–11 · S 12+)">${rk}</span>
           <button class="pm-priority-pill priority-${p.priority}" data-action="cycle-priority" data-id="${p.id}">${p.priority}</button>
           <button class="pm-item-del" data-action="del-project" data-id="${p.id}" aria-label="Delete project">×</button>
         </div>
@@ -1188,129 +1197,20 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
-<!-- =============================================================
-     Boss-battle layer. Reads the SAME `pm:projects` data the manager
-     below writes — this is a view over it, not a second store. Each
-     unfinished project becomes a boss whose HP is its remaining tasks,
-     so clearing a task in the manager damages the boss automatically.
-     ============================================================= -->
-<style>
-.boss { padding:16px; margin-bottom:10px; position:relative; overflow:hidden;
-  background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); }
-.boss.slain { border-color:rgba(107,227,164,.3); }
-.boss-top { display:flex; align-items:flex-start; gap:12px; }
-.boss-ic { color:var(--bad); flex:none; margin-top:2px; }
-.boss.slain .boss-ic { color:var(--ok); }
-.boss-id { flex:1; min-width:0; }
-.boss-lore { font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--gold); }
-.boss-name { font-size:16px; font-weight:700; color:var(--text); margin-top:2px; letter-spacing:-.01em; }
-.boss-proj { font-size:12px; color:var(--text-3); margin-top:2px; }
-.boss-rank { flex:none; }
-.hpwrap { margin-top:13px; }
-.hprow { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px; }
-.hplabel { font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--text-3); }
-.hpnum { font-family:var(--mono); font-size:11px; color:var(--text-2); }
-.hptrack { height:11px; border-radius:6px; background:rgba(0,0,0,.5); border:1px solid var(--line); overflow:hidden; }
-.hpfill { height:100%; border-radius:5px; background:linear-gradient(90deg,#8E2C33,#F2777A 70%,#FF9DA0); transition:width .6s cubic-bezier(.22,1,.36,1); }
-.boss.slain .hpfill { background:linear-gradient(90deg,#2E7A56,#6BE3A4); }
-.phases { margin-top:13px; display:grid; gap:5px; }
-.phase { display:flex; align-items:center; gap:9px; font-size:12.5px; color:var(--text-2); padding:5px 0; }
-.phase.on { color:var(--text-3); text-decoration:line-through; }
-.phase-n { width:19px; height:19px; flex:none; border-radius:5px; display:grid; place-items:center;
-  font-family:var(--mono); font-size:9.5px; font-weight:800; background:rgba(255,255,255,.07); color:var(--text-3); }
-.phase.on .phase-n { background:var(--ok); color:#08130E; }
-.boss-foot { display:flex; gap:7px; flex-wrap:wrap; margin-top:13px; align-items:center; }
-</style>
+<!-- Project XP is derived from pm:projects by GS.reconcile(). The manager
+     above writes the key without announcing it, so re-reconcile when it
+     changes: on a storage event (another tab, or a cloud-sync apply) and on
+     a cheap poll for same-tab edits. -->
 <script>
 (function () {
   'use strict';
-  var GS = window.GameState, UI = window.UI;
-  if (!GS || !UI) return;
-
-  // Difficulty scales with how much work is actually left in the project.
-  function rankFor(total) {
-    if (total >= 12) return { r: 'S',  label: 'S-Rank' };
-    if (total >= 9)  return { r: 'A',  label: 'A-Rank' };
-    if (total >= 6)  return { r: 'B',  label: 'B-Rank' };
-    if (total >= 3)  return { r: 'C',  label: 'C-Rank' };
-    return { r: 'D', label: 'D-Rank' };
-  }
-  // A stable, non-random epithet so a project's boss name never changes.
-  var EPITHETS = ['Trial', 'Reckoning', 'Ordeal', 'Gauntlet', 'Crucible', 'Verdict', 'Siege'];
-  function bossName(p) {
-    var s = GS.get();
-    var override = (s.projects[p.id] || {}).bossName;
-    if (override) return override;
-    var h = 0;
-    for (var i = 0; i < p.id.length; i++) h = (h * 31 + p.id.charCodeAt(i)) >>> 0;
-    return 'The ' + (p.name || 'Nameless') + ' ' + EPITHETS[h % EPITHETS.length];
-  }
-
-  function render() {
-    var el = document.getElementById('bosses');
-    if (!el) return;
-    var projects = GS.readJSON('pm:projects', []) || [];
-    if (!Array.isArray(projects) || !projects.length) {
-      el.innerHTML = '<div class="boss"><div class="boss-name">No bosses yet</div>' +
-        '<div class="boss-proj">Add a project below and it becomes a boss battle. ' +
-        'Its HP is however many tasks are still open.</div></div>';
-      return;
-    }
-    el.innerHTML = projects.map(function (p) {
-      var tasks = Array.isArray(p.tasks) ? p.tasks : [];
-      var total = tasks.length;
-      var done = tasks.filter(function (t) { return t && t.status === 'done'; }).length;
-      var hp = Math.max(0, total - done);
-      var pct = total ? hp / total : (p.status === 'done' ? 0 : 1);
-      var slain = p.status === 'done' || (total > 0 && hp === 0);
-      var rk = rankFor(total);
-      var dl = p.endDate ? GS.daysBetween(GS.todayKey(), p.endDate) : null;
-
-      return '<section class="boss' + (slain ? ' slain' : '') + '">' +
-        '<div class="boss-top">' +
-          '<span class="boss-ic">' + UI.icon(slain ? 'trophy' : 'skull', 24) + '</span>' +
-          '<span class="boss-id">' +
-            '<span class="boss-lore">' + (slain ? 'Slain' : rk.label) + '</span>' +
-            '<div class="boss-name">' + UI.esc(bossName(p)) + '</div>' +
-            '<div class="boss-proj">Project: ' + UI.esc(p.name || 'Untitled') +
-              (p.owner ? ' · ' + UI.esc(p.owner) : '') + '</div>' +
-          '</span>' +
-          '<span class="boss-rank"><span class="rank r-' + rk.r + '">' + rk.r + '</span></span>' +
-        '</div>' +
-        '<div class="hpwrap">' +
-          '<div class="hprow"><span class="hplabel">' + (slain ? 'Defeated' : 'Boss HP') + '</span>' +
-            '<span class="hpnum">' + hp + ' / ' + (total || 1) + ' phases left</span></div>' +
-          '<div class="hptrack"><div class="hpfill" style="width:' + (pct * 100).toFixed(1) + '%"></div></div>' +
-        '</div>' +
-        (total ? '<div class="phases">' + tasks.map(function (t, i) {
-          var on = t && t.status === 'done';
-          return '<div class="phase' + (on ? ' on' : '') + '">' +
-            '<span class="phase-n">' + (on ? '✓' : (i + 1)) + '</span>' +
-            '<span class="grow">' + UI.esc(t && t.name ? t.name : 'Phase ' + (i + 1)) + '</span>' +
-          '</div>';
-        }).join('') + '</div>' : '') +
-        '<div class="boss-foot">' +
-          '<span class="chip' + (slain ? ' ok' : '') + '">' + (total ? Math.round((done / total) * 100) : 0) + '% cleared</span>' +
-          '<span class="chip">' + UI.esc(String(p.priority || 'medium')) + ' priority</span>' +
-          (dl != null ? '<span class="chip ' + (dl < 0 ? 'bad' : dl <= 3 ? 'on' : '') + '">' +
-            (dl < 0 ? Math.abs(dl) + 'd overdue' : 'due in ' + dl + 'd') + '</span>' : '') +
-          '<span class="chip on">+' + (25 * (total || 1) + 200) + ' XP total</span>' +
-        '</div>' +
-      '</section>';
-    }).join('');
-  }
-
-  // The manager below writes pm:projects directly, so re-read on any
-  // storage write and after the shared state reconciles.
-  render();
-  document.addEventListener('icis:update', render);
-  window.addEventListener('storage', function () { GS.reconcile(); render(); });
-  // The project manager re-renders its list on its own; poll cheaply for
-  // same-tab edits it does not announce.
-  var lastSig = '';
+  var GS = window.GameState;
+  if (!GS) return;
+  window.addEventListener('storage', function () { GS.reconcile(); });
+  var lastSig = localStorage.getItem('pm:projects') || '';
   setInterval(function () {
     var sig = localStorage.getItem('pm:projects') || '';
-    if (sig !== lastSig) { lastSig = sig; GS.reconcile(); render(); }
+    if (sig !== lastSig) { lastSig = sig; GS.reconcile(); }
   }, 1200);
 })();
 </script>

@@ -33,6 +33,12 @@ function P(){return JSON.parse(localStorage.getItem('pm:projects'));}
   row.querySelector('.pm-task-add-due').value='2027-02-01';
   row.querySelector('[data-action="add-task"]').click();await wait(100);
   t=P()[0].tasks[2];chk('backwards range is swapped',t.startDate==='2027-02-01'&&t.dueDate==='2027-02-10',JSON.stringify(t));
+  chk('Boss Battles are gone',!d.getElementById('bosses')&&!/Boss Battles/.test(d.body.textContent));
+  var badge=function(){return d.querySelector('.pm-proj[data-id="p1"] .pm-rank');};
+  chk('tier badge: 3 tasks is C',badge()&&badge().textContent==='C'&&badge().classList.contains('r-C'),badge()&&badge().textContent);
+  var addOne=function(n){var r=d.querySelector('.pm-proj[data-id="p1"] .pm-task-add-row');r.querySelector('.pm-task-add-name').value=n;r.querySelector('[data-action="add-task"]').click();};
+  for(var k=0;k<9;k++)addOne('Extra '+k);
+  chk('tier badge: 12 tasks is S',badge().textContent==='S',badge().textContent);
   var tid=P()[0].tasks[1].id,s=d.querySelector('.pm-task[data-tid="'+tid+'"] .pm-task-start');
   s.value='2027-01-25';s.dispatchEvent(new w.Event('change',{bubbles:true}));await wait(100);
   t=P()[0].tasks[1];chk('start past end drags end along',t.startDate==='2027-01-25'&&t.dueDate==='2027-01-25',JSON.stringify(t));
@@ -42,6 +48,11 @@ function P(){return JSON.parse(localStorage.getItem('pm:projects'));}
   e=d.querySelector('.pm-task[data-tid="'+tid+'"] .pm-task-due');
   e.value='2027-01-31';e.dispatchEvent(new w.Event('change',{bubbles:true}));await wait(100);
   t=P()[0].tasks[1];chk('end can be pushed out',t.startDate==='2027-01-10'&&t.dueDate==='2027-01-31',JSON.stringify(t));
+  // ticking a task done still earns its XP live on this page
+  var oldBox=d.querySelector('.pm-task[data-tid="t_old"] [data-action="toggle-task"]'); oldBox.click();
+  await wait(1700);
+  var led=JSON.parse(localStorage.getItem('icisGameStateV2')||'{}').ledger||{};
+  chk('finishing a task earns XP on the Guild page',!!led['task:p1:t_old'],Object.keys(led).join(','));
   chk('page fits 390px',d.documentElement.scrollWidth<=390,'scrollWidth='+d.documentElement.scrollWidth);
   var bd=d.querySelector('.pm-task[data-tid="'+tid+'"] .pm-task-body').getBoundingClientRect(),rg=d.querySelector('.pm-task[data-tid="'+tid+'"] .pm-task-range').getBoundingClientRect();
   chk('range stays inside the task column',rg.right<=bd.right+0.5,'range.right='+Math.round(rg.right)+' body.right='+Math.round(bd.right));
