@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="lock.js"></script>
 <script src="/api/config"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -734,7 +733,14 @@ main {
     setProjects(items);
     render();
   }
+  // Deleting asks first, like the War Room: the × sits right next to the
+  // tier and priority pills that get tapped all the time.
   function deleteProject(id) {
+    const p = getProjects().find(p => p.id === id);
+    if (!p) return;
+    const n = p.tasks.length;
+    if (!confirm('Delete the project \u201c' + (p.name || 'Untitled') + '\u201d' +
+      (n ? ' and its ' + n + ' task' + (n === 1 ? '' : 's') : '') + '? XP it already earned is kept.')) return;
     setProjects(getProjects().filter(p => p.id !== id));
     expandedProjects.delete(id);
     render();
@@ -817,6 +823,8 @@ main {
     const items = getProjects();
     const p = items.find(p => p.id === projectId);
     if (!p) return;
+    const t = p.tasks.find(t => t.id === taskId);
+    if (!t || !confirm('Delete the task \u201c' + (t.name || 'Untitled') + '\u201d? XP it already earned is kept.')) return;
     p.tasks = p.tasks.filter(t => t.id !== taskId);
     setProjects(items);
     render();
@@ -1101,90 +1109,6 @@ main {
     document.getElementById('pmRefBody').style.display = expanded ? 'none' : 'block';
   });
 
-  // ---- one-time import: FP&A Freelance Ledger (12-week plan) ----
-  // Adds these as real projects the first time this loads after the
-  // update that introduced them; never re-adds on later visits, and
-  // never touches whatever projects already exist.
-  function importFpnaLedgerOnce() {
-    const FLAG_KEY = 'pm:fpna_imported_v1';
-    const EXPECTED_NAMES = ['Foundation sprint', 'Versatility build', 'Flagship FP&A project', 'Upwork launch', 'Scale & diversify'];
-    // The flag alone isn't reliable proof the import actually stuck: on
-    // an older build, the sync-race bug (now fixed) could set this flag
-    // and then get the freshly-imported projects wiped out by a stale
-    // cloud pull moments later, since the flag itself isn't a synced
-    // key. So also check the projects are actually present — if the
-    // flag says "done" but none of them exist, treat it as not done.
-    if (storeGet(FLAG_KEY)) {
-      const existingNames = getProjects().map(p => p.name);
-      if (EXPECTED_NAMES.some(n => existingNames.includes(n))) return;
-    }
-    const now = Date.now();
-    const mkTask = (name, notes) => ({
-      id: 't_' + now + '_' + Math.random().toString(36).slice(2, 7),
-      name, status: 'not_started', dueDate: '', notes: notes || '', createdAt: now
-    });
-    const mkProject = (name, notes, tasks) => ({
-      id: 'p_' + now + '_' + Math.random().toString(36).slice(2, 7),
-      name, status: 'planning', owner: '', startDate: '', endDate: '',
-      priority: 'medium', notes, tasks, createdAt: now
-    });
-    const fpnaProjects = [
-      mkProject(
-        'Foundation sprint',
-        "Wk 1–3. Close the FMVA out and build the specific Excel muscles FP&A tests that valuation work doesn't — variance analysis, rolling forecasts, budget-vs-actual — not more modeling depth, which you already have.",
-        [
-          mkTask('Finish remaining FMVA modules + sit the exam', 'Target: certificate in hand by end of week 3'),
-          mkTask('Excel: XLOOKUP / INDEX-MATCH, pivot tables, dynamic arrays, data validation', "Drill until it's reflexive, not looked-up"),
-          mkTask('Build one budget-vs-actual variance template from scratch', 'Line-item actuals vs. budget, %/abs variance, flagged thresholds'),
-          mkTask('Build one rolling 12-month forecast template', 'Roll-forward logic, not a static annual budget')
-        ]
-      ),
-      mkProject(
-        'Versatility build',
-        "Wk 3–5. The two tools that let one profile serve FP&A and data-analyst postings. Overlaps with the tail of Phase 1 — don't wait for a clean handoff.",
-        [
-          mkTask('SQL: joins, group by, subqueries', 'Mode Analytics or SQLZoo, daily practice problems'),
-          mkTask('SQL: window functions + CTEs', 'The part that separates "took a course" from "can actually query"'),
-          mkTask("Pick one: Power BI or Tableau — commit, don't split time", 'Power BI if targeting Microsoft-stack corporates; Tableau if more analytics-first employers'),
-          mkTask('Build one real dashboard end-to-end, not a tutorial clone', 'Own dataset, own question, own conclusion')
-        ]
-      ),
-      mkProject(
-        'Flagship FP&A project',
-        'Wk 5–7. The second portfolio piece, at the same caliber as the INCO work — but proving FP&A judgment (an internal decision-support artifact) instead of a sell-side thesis.',
-        [
-          mkTask('Pick a public Indonesian company with clean quarterly disclosures', 'F&B, retail, or telco — something with real line-item detail'),
-          mkTask('Build the budget-vs-actual variance analysis on real disclosed figures', 'Apply the Phase 1 template to real numbers, not a mock dataset'),
-          mkTask('Build the rolling 12-month forecast on top of it', ''),
-          mkTask('Write the 1–2 page management commentary', 'Explain the "why" — FX, input costs, volume/price mix — not just the numbers'),
-          mkTask('Design it as a one-pager reporting pack and publish (Contra + LinkedIn)', '')
-        ]
-      ),
-      mkProject(
-        'Upwork launch',
-        'Wk 7–9. Go live with two finished, linked portfolio pieces behind you. Volume and targeting both matter — the market is genuinely competitive, so this phase is about discipline, not luck.',
-        [
-          mkTask('Build the Upwork profile: niche headline, both projects linked, FMVA listed', ''),
-          mkTask('Draft 3 reusable proposal templates', "Financial modeling / variance-forecast / dashboard-build — tailor each, don't send blind"),
-          mkTask('Apply daily: 5–10 tailored proposals, niche-only, <10 existing proposals preferred', ''),
-          mkTask('Land and deliver first 2–3 contracts at rep-building price', '$12–18/hr or $50–150 fixed — treat each as disproportionately important')
-        ]
-      ),
-      mkProject(
-        'Scale & diversify',
-        'Wk 9–12. Reviews are in hand or close to it. Widen the pipeline and start behaving like someone with a track record, not someone still auditioning.',
-        [
-          mkTask('Raise rates a few dollars every 5–10 completed projects', ''),
-          mkTask('Start the SQL+BI dashboard flagship project (third portfolio piece)', ''),
-          mkTask('Widen applications to We Work Remotely once SQL/BI + reviews are in hand', ''),
-          mkTask('Revisit CFA Level 1 as a next step — only once income is flowing', '')
-        ]
-      )
-    ];
-    setProjects(getProjects().concat(fpnaProjects));
-    storeSet(FLAG_KEY, true);
-  }
-  importFpnaLedgerOnce();
 
   render();
 

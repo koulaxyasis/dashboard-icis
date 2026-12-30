@@ -12,8 +12,12 @@ devices with **Supabase**. WHOOP is an optional add-on.
 3. Framework Preset: **Other**. Root Directory: **`./`**. Build/output: leave blank (static).
 4. **Deploy.** You'll get a URL like `https://your-app.vercel.app`.
 
-The dashboard opens to a **password screen** — the default password is in
-[`lock.js`](lock.js) (`var PASSWORD = "qwer"`). Change it to whatever you want.
+> ⚠️ **There is no password or login.** The old `lock.js` password screen was removed, and it
+> was client-side only anyway. Anyone who opens your Vercel URL loads the pages, and sync then
+> pulls **all your data** from Supabase into their browser. They can also change or delete it,
+> and the change syncs back to your devices. The SQL policy below lets anyone holding the
+> public anon key read and write every row, and `/api/config` hands that key to every visitor.
+> The real fix is Supabase Auth plus a row-level-security policy that only allows your account.
 
 ---
 
@@ -96,28 +100,23 @@ the other devices.
 > currently no button that starts the login. The `api/whoop-*` endpoints and the caffeine page's
 > WHOOP reader are still in place if you add one back.
 
-1. **developer.whoop.com** → create an app.
-2. Set its **Redirect URI** to exactly: `https://your-app.vercel.app/api/whoop-callback`
-   (use your real Vercel domain — add every domain you'll open the site from).
-3. Put your app's **Client ID** in [`health.html`](health.html) (`const CLIENT_ID = '...'`),
-   and add these in Vercel → **Settings → Environment Variables**, then redeploy:
+If you add a Connect button back, the endpoints need these in Vercel → **Settings →
+Environment Variables**, and the app's **Redirect URI** set to
+`https://<your-domain>/api/whoop-callback`:
 
 | Variable | Value |
 |---|---|
 | `WHOOP_CLIENT_ID` | your WHOOP app's Client ID |
 | `WHOOP_CLIENT_SECRET` | your WHOOP app's Client Secret (**secret**) |
 
-4. Open the site at that exact domain → Health page → **Connect WHOOP**.
-
 > The callback auto-detects the domain, so you do **not** need a `WHOOP_REDIRECT_URI` env var.
 
 ---
 
-## 4. Nova (AI mentor / gym coach) — optional
+## 4. Nova — nothing to set up
 
-No setup or key in the repo. Each user **pastes their own Anthropic API key** on the
-**Nova** tile; it's stored only in their browser and sent straight to Anthropic. Get a key at
-console.anthropic.com.
+Nova is a local rule engine: it picks one pre-written message from your own data. There is no
+AI model, no API key and no network call.
 
 ---
 
@@ -125,5 +124,4 @@ console.anthropic.com.
 1. Fork → import to Vercel → deploy.
 2. New Supabase → run the **SQL** above → paste your **URL + anon key** into `sync.js`,
    `gym.html`.
-3. (Optional) WHOOP: Client ID in `health.html` + the two env vars in Vercel.
-4. Change the password in `lock.js`. Done.
+3. Read the warning in section 1: there is no login, so the URL alone exposes your data.
