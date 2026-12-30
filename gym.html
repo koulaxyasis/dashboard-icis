@@ -3824,8 +3824,26 @@ img, video, canvas, svg { max-width: 100%; }
     pcSupa = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
     try {
       const { data, error } = await pcSupa
-        .from('app_state').select('data').eq('key', APP_KEY).maybeSingle();
-      if (!error && data && data.data && Object.keys(data.data).length > 0) {
+        .from('app_state').select('data, updated_at').eq('key', APP_KEY).maybeSingle();
+      // Same one-time rule as sync.js: a row last written before sync was
+      // restored (2026-12-30) is older than this device's own data, so keep
+      // ours, fill in only keys we lack, and upload.
+      const pcStale = !error && data && data.updated_at &&
+        Date.parse(data.updated_at) < Date.parse('2026-12-30T02:00:00Z') &&
+        Object.keys(pcCollectState()).length > 0;
+      if (pcStale && data.data && typeof data.data === 'object') {
+        let filled = false;
+        pcSuppressSync = true;
+        try {
+          for (const k of PC_SYNCED_KEYS) {
+            if (!(k in data.data) || localStorage.getItem(k) != null) continue;
+            try { _pcOrigSet(k, JSON.stringify(data.data[k])); filled = true; } catch {}
+          }
+        } finally { pcSuppressSync = false; }
+        if (filled) { try { pcRerender(); } catch (e) {} }
+        pcDirty = true;
+        pcSchedulePush();
+      } else if (!error && data && data.data && Object.keys(data.data).length > 0) {
         pcLastSyncedJson = pcCanon(data.data);
         pcMaybeApplyRemote(data.data);
       } else if (!error && Object.keys(pcCollectState()).length > 0) {

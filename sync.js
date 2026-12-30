@@ -27,6 +27,19 @@
   const SUPABASE_URL = (typeof window !== 'undefined' && window.DASH_SUPABASE_URL) || 'https://srajryooffirbroltjmg.supabase.co';
   const SUPABASE_KEY = (typeof window !== 'undefined' && window.DASH_SUPABASE_KEY) || 'sb_publishable_5142ZwTLF_DkSVRzciNuRA_bHwRAu4c';
 
+  // Sync was down from early October 2026 (the Supabase project was paused)
+  // until it was restored on 2026-12-30. A row last written before then is
+  // older than whatever a device has saved since, so on its first connect a
+  // device that has its own data keeps it — filling in only keys it lacks —
+  // and uploads it, instead of taking the old copy. The first upload makes
+  // the row newer than this, and from then on the normal rules apply.
+  const STALE_BEFORE = Date.parse('2026-12-30T02:00:00Z');
+  function isStale(updatedAt) {
+    const t = Date.parse(updatedAt || '');
+    return !isNaN(t) && t < STALE_BEFORE;
+  }
+  window.__syncIsStale = isStale;
+
   // Postgres stores the row as jsonb, which reorders object keys. Every
   // comparison goes through this key-sorted form, or the echo of our own
   // push looks like another device's change and gets applied over edits
@@ -265,10 +278,23 @@
       const beforeFetchJson = canon(collect());
       try {
         const { data, error } = await supa
-          .from('app_state').select('data').eq('key', appKey).maybeSingle();
+          .from('app_state').select('data, updated_at').eq('key', appKey).maybeSingle();
         if (error) warnNotSynced(/does not exist|42P01|PGRST205/.test((error.code || '') + ' ' + (error.message || ''))
           ? 'the app_state table is missing' : 'can\u2019t reach the database');
         if (canon(collect()) !== beforeFetchJson) {
+          dirty = true;
+          schedulePush();
+        } else if (!error && data && data.data && Object.keys(data.data).length > 0 &&
+                   isStale(data.updated_at) && Object.keys(collect()).length > 0) {
+          let filled = false;
+          suppressSync = true;
+          try {
+            for (const k of Object.keys(data.data)) {
+              if (!matches(k) || localStorage.getItem(k) != null) continue;
+              try { origSet(k, JSON.stringify(data.data[k])); filled = true; } catch (e) {}
+            }
+          } finally { suppressSync = false; }
+          if (filled && typeof onApplied === 'function') { try { onApplied(); } catch (e) {} }
           dirty = true;
           schedulePush();
         } else if (!error && data && data.data && Object.keys(data.data).length > 0) {

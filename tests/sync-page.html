@@ -37,13 +37,14 @@
                 return { maybeSingle: function () {
                   db.reads.push(key);
                   if (db.fail[key]) return Promise.resolve({ data: null, error: { message: 'offline' } });
-                  return Promise.resolve({ data: key in db.rows ? { data: clone(db.rows[key]) } : null, error: null });
+                  return Promise.resolve({ data: key in db.rows ? { data: clone(db.rows[key]), updated_at: (db.at || {})[key] } : null, error: null });
                 } };
               } };
             },
             upsert: function (row) {
               if (db.failPush) return Promise.resolve({ error: { message: 'offline' } });
               db.rows[row.key] = store(row.data);
+              if (db.at) db.at[row.key] = row.updated_at;
               db.pushes.push(row.key);
               return Promise.resolve({ error: null });
             }

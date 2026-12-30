@@ -173,6 +173,37 @@ var WATER_NEWER = { unit: 'bottle', logs: { '2026-10-12': 4, '2026-10-13': 2 } }
     f = await page('app', 'k');
     eq('failed read: the cloud row is left alone', window.__db.rows.app.k.n, 7);
     f.remove();
+
+    // ---- reconnecting after the outage: a cloud row older than the restore
+    reset({ fin: { subs: [{ n: 'Old Sept sub' }], wishlist: ['cloud-only'] } });
+    window.__db.at = { fin: '2026-10-02T08:22:39Z' };
+    set('subs', [{ n: 'Netflix' }, { n: 'Spotify' }]);
+    f = await page('fin', 'subs,wishlist');
+    eq('stale cloud: this device keeps its newer data', get('subs'), JSON.stringify([{ n: 'Netflix' }, { n: 'Spotify' }]));
+    eq('  fills in only what it lacks', get('wishlist'), JSON.stringify(['cloud-only']));
+    eq('  and uploads it', row('fin'), JSON.stringify({ subs: [{ n: 'Netflix' }, { n: 'Spotify' }], wishlist: ['cloud-only'] }));
+    chk('  the row is now fresh', !f.contentWindow.__syncIsStale(window.__db.at.fin), window.__db.at.fin);
+    f.remove();
+    // the second device now takes the first device's upload
+    localStorage.clear();
+    set('subs', [{ n: 'Laptop copy' }]);
+    f = await page('fin', 'subs,wishlist');
+    eq('second device takes the fresh cloud copy', get('subs'), JSON.stringify([{ n: 'Netflix' }, { n: 'Spotify' }]));
+    f.remove();
+    // a device with nothing local just takes the stale copy
+    reset({ fin: { subs: [{ n: 'Old Sept sub' }] } });
+    window.__db.at = { fin: '2026-09-23T12:42:05Z' };
+    f = await page('fin', 'subs,wishlist');
+    eq('empty device takes even a stale copy', get('subs'), JSON.stringify([{ n: 'Old Sept sub' }]));
+    eq('  and does not push', window.__db.pushes.length, 0);
+    f.remove();
+    // a row written after the restore is applied as before
+    reset({ fin: { subs: [{ n: 'Phone, today' }] } });
+    window.__db.at = { fin: '2026-12-30T09:00:00Z' };
+    set('subs', [{ n: 'Laptop copy' }]);
+    f = await page('fin', 'subs,wishlist');
+    eq('fresh cloud row wins as normal', get('subs'), JSON.stringify([{ n: 'Phone, today' }]));
+    f.remove();
   } catch (e) {
     L.push('FAIL threw: ' + e.message + '\n' + e.stack);
   }
