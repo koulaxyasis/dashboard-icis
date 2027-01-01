@@ -99,7 +99,7 @@ function probe(page, ids) {
         if (!NO_NAV[page]) chk(page + ' :: nav visible', visible('icisNav'));
         // The Career Guild page was removed: nothing may still link to it.
         chk(page + ' :: no link to the removed Career page', !d.querySelector('a[href*="career.html"]'));
-        if (!NO_NAV[page]) eq(page + ' :: nav tabs', d.querySelectorAll('#icisNav a').length, 4);
+        if (!NO_NAV[page]) eq(page + ' :: nav tabs', d.querySelectorAll('#icisNav a').length, 5);
 
         // 3. the HUD must agree with the shared state on every page
         var orb = d.getElementById('hudOrb');
