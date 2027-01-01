@@ -16,6 +16,7 @@ Open any `.html` file directly in your browser — no build step, no install.
 |---|---|
 | [index.html](index.html) | The Hub — Daily Quests, Today's Quests, story and world map (home page) |
 | [planner.html](planner.html) | War Room — Today's Quests, weekly board, quest lines, Sunday review |
+| [grind.html](grind.html) | The Grind — actual hours per category: timer, weekly table, yearly totals |
 | [po-water.html](po-water.html) | Water intake tracker |
 | [finance.html](finance.html) | Finances |
 | [gym.html](gym.html) | Progressive overload gym tracker |

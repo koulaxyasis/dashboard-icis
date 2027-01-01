@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script>
+(function () {
+  var h = location.hostname;
+  if (h !== 'localhost' && h !== '127.0.0.1' && h !== '::1') {
+    document.documentElement.innerHTML = '<body>Blocked: localhost only.</body>';
+    throw new Error('blocked');
+  }
+})();
+</script>
+<title>grind test</title>
+<style>body{margin:0;background:#111;color:#eee;font:12px monospace}
+iframe{border:0;position:absolute;left:-9999px;top:0}pre{white-space:pre-wrap;padding:10px}</style>
+<script src="../game-state.js"></script>
+</head>
+<body>
+<pre id="out">pending…</pre>
+<script>
+var L = [], GS = window.GameState, KEY = 'grind:v1';
+function chk(label, ok, extra) { L.push((ok ? 'PASS ' : 'FAIL ') + label + (extra ? '  ' + extra : '')); return ok; }
+function eq(label, a, b) { return chk(label + ' = ' + a, String(a) === String(b), String(a) === String(b) ? '' : 'expected ' + b); }
+function data() { return JSON.parse(localStorage.getItem(KEY) || 'null'); }
+function open(width) {
+  return new Promise(function (resolve) {
+    var f = document.createElement('iframe');
+    f.style.width = (width || 1100) + 'px'; f.style.height = '900px';
+    f.src = '../grind.html?t=' + Math.random();
+    f.addEventListener('load', function () { setTimeout(function () { resolve(f); }, 600); });
+    document.body.appendChild(f);
+  });
+}
+(async function () {
+  try {
+    localStorage.removeItem(KEY);
+    var today = GS.todayKey(), wk = GS.weekStart(today), last = GS.shiftKey(wk, -7);
+    var f = await open(), w = f.contentWindow, d = w.document;
+    w.confirm = function () { return true; };
+    var q = function (s) { return d.querySelector(s); }, click = function (s) { q(s).click(); };
+    var fill = function (o) { Object.keys(o).forEach(function (k) { d.getElementById(k).value = o[k]; }); };
+    eq('first visit writes nothing', localStorage.getItem(KEY), 'null');
+    eq('starter categories', [].map.call(d.querySelectorAll('.go-n span'), function (e) { return e.textContent; }).join(), 'Career,Study,Income,Gym');
+
+    // manual entry, decimal comma
+    click('[data-act="add"]'); click('[data-act="m-save"]');
+    chk('empty entry is refused', /how long/.test(d.getElementById('mErr').textContent) && !data());
+    fill({ mH: 'abc' }); click('[data-act="m-save"]');
+    chk('non-number is refused', /numbers/.test(d.getElementById('mErr').textContent));
+    fill({ mH: '25' }); click('[data-act="m-save"]');
+    chk('over 24h is refused', /24/.test(d.getElementById('mErr').textContent));
+    fill({ mH: '1,5', mDate: GS.shiftKey(today, 1) }); click('[data-act="m-save"]');
+    chk('future day is refused', /earlier/.test(d.getElementById('mErr').textContent));
+    fill({ mDate: today, mNote: '<b>FMVA</b>' }); click('[data-act="m-save"]');
+    eq('1,5 hours saved as minutes', data().sessions[0].min, 90);
+    chk('note is escaped', !q('#entries b') && /<b>FMVA/.test(q('#entries').textContent));
+    eq('year total', q('.tot-h').textContent.trim(), '1.5 h');
+
+    // edit, then delete
+    click('.en'); fill({ mH: '10', mM: '0' }); click('[data-act="m-save"]');
+    eq('edit keeps one entry', data().sessions.length + ':' + data().sessions[0].min, '1:600');
+    eq('reaching the 10h Career target colours the cell only there', d.querySelectorAll('#weeks td.hit').length, 1);
+    click('.en'); click('[data-act="m-del"]');
+    eq('delete', data().sessions.length, 0);
+
+    // timer survives a reload
+    click('[data-act="start"][data-id="study"]');
+    var s = data(); s.timer.start = Date.now() - 95 * 60000; localStorage.setItem(KEY, JSON.stringify(s));
+    f.remove(); f = await open(390); w = f.contentWindow; d = w.document; w.confirm = function () { return true; };
+    chk('timer still running after reload', /^1:35:/.test(d.getElementById('clock').textContent), d.getElementById('clock').textContent);
+    click('[data-act="stop"]'); click('[data-act="m-close"]');
+    chk('"Keep running" keeps it', !!data().timer);
+    click('[data-act="stop"]'); click('[data-act="m-save"]');
+    eq('stopping logs the time', data().timer + ':' + data().sessions[0].cat + ':' + data().sessions[0].min, 'null:study:95');
+    f.remove();
+
+    // weeks, gym excluded from work, pure reload
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, timer: null, cats: data().cats, sessions: [
+      { id: 'a', date: last, cat: 'career', min: 120, note: '' }, { id: 'b', date: last, cat: 'study', min: 60, note: '' },
+      { id: 'c', date: last, cat: 'gym', min: 300, note: '' }, { id: 'd', date: GS.shiftKey(last, 1), cat: 'career', min: 30, note: '' },
+      { id: 'e', date: GS.shiftKey(wk, -28), cat: 'income', min: 60, note: '' }] }));
+    var snap = localStorage.getItem(KEY);
+    f = await open(390); w = f.contentWindow; d = w.document;
+    eq('load writes nothing', localStorage.getItem(KEY) === snap, true);
+    var row = q('[data-act="week"][data-id="' + last + '"]');
+    if (!row) { click('[data-act="year"][data-d="-1"]'); row = q('[data-act="week"][data-id="' + last + '"]'); }
+    eq('week row: work, days, career, study, income, gym', [].slice.call(row.closest('tr').cells, 1).map(function (c) { return c.textContent; }).join('|'), '3.5|2|2.5|1|–|5');
+    eq('only gym hit its target', row.closest('tr').querySelectorAll('.hit').length, 1);
+    row.click();
+    eq('tapping a week lists its entries', d.querySelectorAll('.en').length, 4);
+
+    // categories
+    click('[data-act="cats"]'); click('[data-act="cat-del"][data-i="0"]');
+    chk('a category with hours cannot be removed', /logged hours/.test(d.getElementById('mErr').textContent));
+    fill({ cN1: 'Uni', cT1: '1' }); click('[data-act="cat-add"]'); fill({ cN4: 'Reading', cT4: '2,5' }); click('[data-act="m-save"]');
+    eq('rename, retarget and add', data().cats.map(function (c) { return c.name + c.target; }).join(), 'Career600,Uni60,Income360,Gym300,Reading150');
+    eq('sessions untouched', data().sessions.length, 5);
+    [320, 390, 768, 1100].forEach(function (x) {
+      f.style.width = x + 'px';
+      chk('no page overflow @' + x, d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'got ' + d.documentElement.scrollWidth);
+    });
+    f.remove();
+    localStorage.removeItem(KEY);
+  } catch (e) { L.push('FAIL threw: ' + e.message + '\n' + e.stack); }
+  var fails = L.filter(function (x) { return x.indexOf('FAIL') === 0; }).length;
+  L.unshift(fails ? '### ' + fails + ' FAILURES ###' : '### GRIND OK (' + L.length + ' checks) ###');
+  document.getElementById('out').textContent = L.join('\n');
+})();
+</script>
+</body></html>

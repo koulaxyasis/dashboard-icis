@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="/api/config"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0E1A">
+<title>The Grind</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="sync.js" defer></script>
+<script src="game-state.js"></script>
+<script src="ui-kit.js"></script>
+<!--
+  Actual hours worked, per category. Owns `grind:v1` (sync row 'grind'):
+
+    cats:     [{ id, name, hex, target, work }]   target = minutes a week, 0 = none
+                                                  work   = counts toward the work total
+    sessions: [{ id, date, cat, min, note }]      the only thing ever logged
+    timer:    { cat, start } or null              start is a timestamp, so it
+                                                  keeps counting while closed
+
+  Every total is computed from `sessions`, never stored. Loading writes
+  nothing. No XP: quests already pay for the same work.
+-->
+<style>
+.hdr { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.hdr .btn { flex:none; }
+
+/* ---- timer ---- */
+.tm { padding:16px; }
+.tm-go { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+@media (max-width:760px) { .tm-go { grid-template-columns:1fr 1fr; } }
+.go { min-width:0; text-align:left; padding:12px; border-radius:var(--r); border:1px solid var(--line); border-left:3px solid var(--c);
+  background:var(--panel); color:var(--text); font:inherit; cursor:pointer; }
+.go:hover { background:var(--panel-2); }
+.go-n { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:700; }
+.go-n svg { flex:none; color:var(--c); }
+.go-n span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.go-w { font-family:var(--mono); font-size:11.5px; color:var(--text-2); margin:7px 0 6px; }
+.tm-run { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.tm-id { flex:1; min-width:170px; }
+.tm-c { font-size:13px; font-weight:700; color:var(--c); }
+.tm-t { font-family:var(--mono); font-size:38px; font-weight:800; line-height:1.15; font-variant-numeric:tabular-nums; }
+.tm-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; flex-wrap:wrap; }
+
+/* ---- year totals ---- */
+.yr { display:flex; align-items:center; gap:8px; }
+.yr b { font-family:var(--mono); font-size:13px; color:var(--text); }
+.yr .btn { padding:5px 8px; }
+.yr .back svg { transform:rotate(180deg); }
+.tots { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.tot { padding:13px 14px; }
+.tot-n { font-size:11.5px; font-weight:650; color:var(--c); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tot-h { font-family:var(--mono); font-size:24px; font-weight:800; margin-top:3px; }
+.tot-h small { font-size:12px; font-weight:600; color:var(--text-3); }
+.tot-d { font-size:12px; color:var(--text-3); margin:1px 0 9px; }
+
+/* ---- weeks ---- */
+.wk-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.wk { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
+.wk th { font-size:11px; font-weight:650; color:var(--text-3); text-align:right; padding:11px 12px; white-space:nowrap; border-bottom:1px solid var(--line); }
+.wk td { font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; padding:0 12px; height:42px; color:var(--text-2); border-bottom:1px solid var(--line); }
+.wk tr:last-child td { border-bottom:0; }
+/* the week stays put while the categories scroll under it */
+.wk th:first-child, .wk td:first-child { position:sticky; left:0; z-index:1; text-align:left; background:#151827; border-right:1px solid var(--line); padding:0; }
+.wk th:first-child { padding:11px 12px; }
+.wk-b { display:block; width:100%; min-height:42px; padding:0 12px; border:0; background:transparent; color:var(--text-2); font:600 12.5px var(--font); text-align:left; white-space:nowrap; cursor:pointer; }
+.wk tr.sel .wk-b { color:var(--gold); box-shadow:inset 3px 0 0 var(--gold); }
+.wk td.hit { background:color-mix(in srgb, var(--c) 24%, transparent); color:var(--text); font-weight:700; }
+.wk td.nil { color:var(--text-3); }
+
+/* ---- entries ---- */
+.en { display:flex; align-items:center; gap:12px; width:100%; padding:11px 14px; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.en:last-child { border-bottom:0; }
+.en:hover { background:rgba(255,255,255,.04); }
+.en-dot { flex:none; width:9px; height:9px; border-radius:50%; background:var(--c); }
+.en-n { font-size:13.5px; font-weight:600; overflow-wrap:anywhere; }
+.en-s { font-size:12px; color:var(--text-3); margin-top:1px; }
+.en-h { flex:none; font-family:var(--mono); font-size:13px; font-weight:700; }
+
+/* ---- sheets ---- */
+.modal-bg { position:fixed; inset:0; z-index:120; display:none; align-items:center; justify-content:center; padding:16px; background:rgba(6,8,14,.72); }
+.modal-bg.show { display:flex; }
+.modal { width:100%; max-width:460px; max-height:88vh; overflow-y:auto; overscroll-behavior:contain; padding:18px; border-radius:var(--r-lg); background:#141827; border:1px solid var(--line-2); }
+.modal-t { font-size:16px; font-weight:700; margin:0 0 14px; }
+.field { margin-bottom:13px; }
+.f2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.f2 > * { min-width:0; }
+.m-err { font-size:12.5px; color:var(--bad); min-height:18px; margin-bottom:6px; }
+.m-act { display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; }
+.m-act .left { margin-right:auto; }
+.ct { padding:12px 0; border-top:1px solid var(--line); }
+.ct-r { display:grid; grid-template-columns:1fr 84px 38px; gap:8px; align-items:center; }
+.ct-r input { border-left:3px solid var(--c); min-width:0; }
+.ct-r input + input { border-left:1px solid var(--line); }
+.ct-r .btn { padding:9px 0; }
+.ct-w { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; color:var(--text-2); cursor:pointer; }
+.ct-w input { width:auto; }
+select option { background:#141827; }
+input[type=date] { color-scheme:dark; }
+/* Phones zoom into any field under 16px when it takes focus. */
+@media (max-width:760px) { .modal input, .modal select { font-size:16px; } }
+</style>
+</head>
+<body data-icis>
+<div class="wrap">
+
+  <div class="hdr">
+    <div>
+      <div class="lore">The Grind</div>
+      <h1 class="h1">Productive Hours</h1>
+      <div class="sub" style="margin-top:3px">What you actually put in, week by week.</div>
+    </div>
+    <button class="btn sm" data-act="cats">Categories</button>
+  </div>
+
+  <section class="card ornate tm" id="timer"></section>
+
+  <div class="sec">
+    <span class="sec-t">Year total</span>
+    <span class="yr" id="year"></span>
+  </div>
+  <div class="tots" id="totals"></div>
+
+  <div class="sec"><span class="sec-t">Weeks</span><span class="sub">Coloured = weekly target reached</span></div>
+  <section class="card"><div class="wk-scroll"><table class="wk" id="weeks"></table></div></section>
+
+  <div class="sec" id="entriesHead"><span class="sec-t">Entries</span><span class="sec-m" id="entriesMeta"></span></div>
+  <section class="card" id="entries"></section>
+</div>
+
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mHead"></div></div>
+
+<script>
+(function () {
+  'use strict';
+  var GS = window.GameState, UI = window.UI, esc = UI.esc;
+  var $ = function (id) { return document.getElementById(id); };
+
+  var KEY = 'grind:v1';
+  var PALETTE = ['#E9BE6E', '#A78BFA', '#34D399', '#F87171', '#60A5FA', '#F472B6', '#F0A868', '#9FC9C2'];
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  var DAY_MIN = 1440;
+
+  function defaults() {
+    return [
+      { id: 'career', name: 'Career', hex: PALETTE[0], target: 600, work: true },
+      { id: 'study',  name: 'Study',  hex: PALETTE[1], target: 900, work: true },
+      { id: 'income', name: 'Income', hex: PALETTE[2], target: 360, work: true },
+      { id: 'gym',    name: 'Gym',    hex: PALETTE[3], target: 300, work: false }
+    ];
+  }
+
+  // ---------------------------------------------------------------
+  // Storage. Reading is pure: nothing is written until you log,
+  // start the timer or change a category.
+  // ---------------------------------------------------------------
+  function load() {
+    var s = GS.readJSON(KEY, null);
+    if (!s || typeof s !== 'object') s = { v: 1 };
+    if (!Array.isArray(s.cats) || !s.cats.length) s.cats = defaults();
+    if (!Array.isArray(s.sessions)) s.sessions = [];
+    s.cats.forEach(function (c, i) { if (!/^#[0-9a-f]{6}$/i.test(c.hex)) c.hex = PALETTE[i % PALETTE.length]; });
+    s.sessions = s.sessions.filter(function (x) {
+      return x && /^\d{4}-\d\d-\d\d$/.test(x.date) && x.min > 0;
+    });
+    if (!s.timer || !(s.timer.start > 0)) s.timer = null;
+    return s;
+  }
+  function persist() {
+    if (!GS.writeJSON(KEY, state)) UI.toast('clock', 'The Grind', 'Could not save', 'This device’s storage is full.');
+    render();
+  }
+  function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  var state = load();
+  var year = Number(GS.todayKey().slice(0, 4));
+  var selWeek = GS.weekStart(GS.todayKey());
+
+  function catOf(id) {
+    return state.cats.filter(function (c) { return c.id === id; })[0] ||
+      { id: id, name: 'Other', hex: '#767D95', target: 0, work: true };
+  }
+
+  // ---------------------------------------------------------------
+  // Sums
+  // ---------------------------------------------------------------
+  function sum(list) {
+    var r = { work: 0, workDays: {}, cat: {}, catDays: {} };
+    list.forEach(function (x) {
+      r.cat[x.cat] = (r.cat[x.cat] || 0) + x.min;
+      (r.catDays[x.cat] = r.catDays[x.cat] || {})[x.date] = 1;
+      if (catOf(x.cat).work) { r.work += x.min; r.workDays[x.date] = 1; }
+    });
+    return r;
+  }
+  function inWeek(wk) {
+    var end = GS.shiftKey(wk, 6);
+    return state.sessions.filter(function (x) { return x.date >= wk && x.date <= end; });
+  }
+  function inYear(y) { return state.sessions.filter(function (x) { return Number(x.date.slice(0, 4)) === y; }); }
+  function count(o) { return Object.keys(o || {}).length; }
+  function workTarget() {
+    return state.cats.reduce(function (a, c) { return a + (c.work ? c.target || 0 : 0); }, 0);
+  }
+
+  function fmtH(min) { return String(+((min || 0) / 60).toFixed(2)); }
+  function days(n) { return n + (n === 1 ? ' day' : ' days'); }
+  function fmtDay(k) { return Number(k.slice(8)) + ' ' + MONTHS[Number(k.slice(5, 7)) - 1]; }
+  function fmtWeek(k) { return fmtDay(k) + ' – ' + fmtDay(GS.shiftKey(k, 6)); }
+  function fmtClock(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000)), p = function (n) { return String(n).padStart(2, '0'); };
+    return Math.floor(s / 3600) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
+  }
+
+  // ---------------------------------------------------------------
+  // Render
+  // ---------------------------------------------------------------
+  function renderTimer() {
+    var t = state.timer;
+    if (t) {
+      var c = catOf(t.cat), at = new Date(t.start);
+      $('timer').innerHTML = '<div class="tm-run" style="--c:' + c.hex + '"><div class="tm-id">' +
+        '<div class="tm-c">' + esc(c.name) + '</div><div class="tm-t" id="clock">' + fmtClock(Date.now() - t.start) + '</div>' +
+        '<div class="sub">Started ' + fmtDay(GS.dateKey(at)) + ', ' +
+          String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + '</div></div>' +
+        '<button class="btn gold" data-act="stop">Stop and save</button></div>' +
+        '<div class="tm-foot"><span class="sub">It keeps counting if you close the app.</span>' +
+        '<button class="btn sm" data-act="add">' + UI.icon('plus', 14) + 'Add hours</button></div>';
+      return;
+    }
+    var w = sum(inWeek(GS.weekStart(GS.todayKey())));
+    $('timer').innerHTML = '<div class="tm-go">' + state.cats.map(function (c) {
+      var m = w.cat[c.id] || 0;
+      return '<button class="go" style="--c:' + c.hex + '" data-act="start" data-id="' + esc(c.id) + '" aria-label="Start timer: ' + esc(c.name) + '">' +
+        '<div class="go-n">' + UI.icon('clock', 15) + '<span>' + esc(c.name) + '</span></div>' +
+        '<div class="go-w">' + fmtH(m) + (c.target ? ' / ' + fmtH(c.target) : '') + 'h this week</div>' +
+        UI.bar(c.target ? m / c.target : 0, c.hex) + '</button>';
+    }).join('') + '</div>' +
+      '<div class="tm-foot"><span class="sub">Tap a category to start the timer.</span>' +
+      '<button class="btn sm" data-act="add">' + UI.icon('plus', 14) + 'Add hours</button></div>';
+  }
+
+  function yearRange() {
+    var now = Number(GS.todayKey().slice(0, 4)), lo = now;
+    state.sessions.forEach(function (x) { lo = Math.min(lo, Number(x.date.slice(0, 4))); });
+    return { lo: lo, hi: now };
+  }
+  function renderTotals() {
+    var r = yearRange();
+    year = Math.max(r.lo, Math.min(r.hi, year));
+    $('year').innerHTML =
+      '<button class="btn sm back" data-act="year" data-d="-1" aria-label="Previous year"' + (year <= r.lo ? ' disabled' : '') + '>' + UI.icon('chevron', 13) + '</button>' +
+      '<b>' + year + '</b>' +
+      '<button class="btn sm" data-act="year" data-d="1" aria-label="Next year"' + (year >= r.hi ? ' disabled' : '') + '>' + UI.icon('chevron', 13) + '</button>';
+    var y = sum(inYear(year));
+    function tile(name, hex, min, nDays) {
+      return '<div class="card tot" style="--c:' + hex + '"><div class="tot-n">' + esc(name) + '</div>' +
+        '<div class="tot-h">' + fmtH(min) + ' <small>h</small></div><div class="tot-d">' + days(nDays) + '</div>' +
+        UI.bar(y.work ? min / y.work : (min ? 1 : 0), hex) + '</div>';
+    }
+    $('totals').innerHTML = tile('Total work', '#E9BE6E', y.work, count(y.workDays)) +
+      state.cats.map(function (c) { return tile(c.name, c.hex, y.cat[c.id] || 0, count(y.catDays[c.id])); }).join('');
+  }
+
+  // Newest week first. A week that crosses New Year shows in both years
+  // with its full hours; the year totals count each day in its own year.
+  function weeksOf(y) {
+    var now = GS.todayKey(), dates = inYear(y).map(function (x) { return x.date; }).sort();
+    var isNow = Number(now.slice(0, 4)) === y;
+    if (!dates.length && !isNow) return [];
+    var first = GS.weekStart(dates[0] || now);
+    var last = GS.weekStart(isNow ? now : dates[dates.length - 1]), out = [];
+    for (var k = last; k >= first; k = GS.shiftKey(k, -7)) out.push(k);
+    return out;
+  }
+  function renderWeeks() {
+    function cell(min, target, hex) {
+      var hit = target > 0 && min >= target;
+      return '<td class="' + (hit ? 'hit' : min ? '' : 'nil') + '" style="--c:' + hex + '">' + (min ? fmtH(min) : '–') + '</td>';
+    }
+    var wt = workTarget();
+    $('weeks').innerHTML = '<thead><tr><th scope="col">Week</th><th scope="col">Work hours</th><th scope="col">Work days</th>' +
+      state.cats.map(function (c) { return '<th scope="col">' + esc(c.name) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      weeksOf(year).map(function (k) {
+        var w = sum(inWeek(k)), n = count(w.workDays);
+        return '<tr class="' + (k === selWeek ? 'sel' : '') + '"><td><button class="wk-b" data-act="week" data-id="' + k + '" aria-pressed="' + (k === selWeek) + '">' + fmtWeek(k) + '</button></td>' +
+          cell(w.work, wt, '#E9BE6E') + '<td class="' + (n ? '' : 'nil') + '">' + (n || '–') + '</td>' +
+          state.cats.map(function (c) { return cell(w.cat[c.id] || 0, c.target, c.hex); }).join('') + '</tr>';
+      }).join('') + '</tbody>';
+  }
+
+  function renderEntries() {
+    var list = inWeek(selWeek).map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) {
+      return a.x.date === b.x.date ? b.i - a.i : a.x.date < b.x.date ? 1 : -1;
+    });
+    $('entriesMeta').textContent = fmtWeek(selWeek);
+    $('entries').innerHTML = list.length ? list.map(function (o) {
+      var x = o.x, c = catOf(x.cat), when = DAYS[GS.daysBetween(selWeek, x.date)] + ' ' + fmtDay(x.date);
+      return '<button class="en" style="--c:' + c.hex + '" data-act="edit" data-id="' + esc(x.id) + '"><span class="en-dot"></span>' +
+        '<span class="grow"><div class="en-n">' + esc(x.note || c.name) + '</div><div class="en-s">' + (x.note ? esc(c.name) + ' · ' : '') + when + '</div></span>' +
+        '<span class="en-h">' + fmtH(x.min) + 'h</span></button>';
+    }).join('') : '<div class="empty">Nothing logged this week. Start the timer or add hours above.</div>';
+  }
+
+  function render() { renderTimer(); renderTotals(); renderWeeks(); renderEntries(); }
+
+  // ---------------------------------------------------------------
+  // Sheets
+  // ---------------------------------------------------------------
+  var ctx = null, returnTo = null;
+  function openModal(title, html, handlers) {
+    returnTo = document.activeElement;
+    ctx = handlers;
+    $('modal').innerHTML = '<h2 class="modal-t" id="mHead">' + esc(title) + '</h2>' + html;
+    $('modalBg').classList.add('show');
+    var f = $('modal').querySelector('input, select, button');
+    if (f) f.focus();
+  }
+  function closeModal() {
+    ctx = null;
+    $('modalBg').classList.remove('show');
+    $('modal').innerHTML = '';
+    if (returnTo && document.contains(returnTo)) returnTo.focus();
+  }
+  function field(label, control, id) { return '<div class="field"><label class="fl" for="' + id + '">' + label + '</label>' + control + '</div>'; }
+
+  // One form for adding, editing and stopping the timer.
+  function openEntry(title, v, o) {
+    openModal(title,
+      field('Category', '<select id="mCat">' + state.cats.map(function (c) {
+        return '<option value="' + esc(c.id) + '"' + (c.id === v.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      }).join('') + '</select>', 'mCat') +
+      '<div class="f2">' +
+        field('Hours', '<input id="mH" inputmode="decimal" autocomplete="off" placeholder="0" value="' + (v.min ? Math.floor(v.min / 60) : '') + '">', 'mH') +
+        field('Minutes', '<input id="mM" inputmode="numeric" autocomplete="off" placeholder="0" value="' + (v.min ? v.min % 60 : '') + '">', 'mM') +
+      '</div>' +
+      field('Day', '<input id="mDate" type="date" max="' + GS.todayKey() + '" value="' + v.date + '">', 'mDate') +
+      field('Note (optional)', '<input id="mNote" maxlength="120" autocomplete="off" placeholder="e.g. Variance commentary" value="' + esc(v.note || '') + '">', 'mNote') +
+      '<div class="m-err" id="mErr" role="alert"></div>' +
+      '<div class="m-act">' + (o.del ? '<button class="btn left" data-act="m-del">' + o.delLabel + '</button>' : '') +
+        '<button class="btn" data-act="m-close">' + (o.cancelLabel || 'Cancel') + '</button>' +
+        '<button class="btn gold" data-act="m-save">Save</button></div>',
+      {
+        del: o.del,
+        save: function () {
+          // "1,5" and "1.5" both mean an hour and a half.
+          var h = Number($('mH').value.trim().replace(',', '.')), m = Number($('mM').value.trim().replace(',', '.'));
+          var min = Math.round(h * 60 + m), date = $('mDate').value;
+          if (!isFinite(min) || h < 0 || m < 0) return err('Hours and minutes must be numbers.');
+          if (min < 1) return err('Enter how long it took.');
+          if (min > DAY_MIN) return err('One entry can’t be longer than 24 hours.');
+          if (!date || date > GS.todayKey()) return err('Pick today or an earlier day.');
+          var rec = { cat: $('mCat').value, min: min, date: date, note: $('mNote').value.trim() };
+          closeModal();
+          o.save(rec);
+          selWeek = GS.weekStart(date);
+          year = Number(date.slice(0, 4));
+          persist();
+        }
+      });
+  }
+  function err(t) { $('mErr').textContent = t; }
+
+  function add(rec) { rec.id = uid('g'); state.sessions.push(rec); }
+
+  function openStop() {
+    var t = state.timer;
+    if (!t) return;
+    var min = Math.max(1, Math.round((Date.now() - t.start) / 60000));
+    // The timer may have been stopped on another device while this was open.
+    function still() { return state.timer && state.timer.start === t.start; }
+    openEntry('Save this session', { cat: t.cat, min: min, date: GS.dateKey(new Date(t.start)) }, {
+      cancelLabel: 'Keep running', delLabel: 'Discard',
+      save: function (rec) {
+        if (!still()) { UI.toast('clock', 'The Grind', 'Already stopped', 'This session was ended on another device.'); return; }
+        state.timer = null; add(rec);
+      },
+      del: function () {
+        if (!confirm('Discard this timer without saving the time?')) return;
+        closeModal();
+        if (still()) { state.timer = null; persist(); }
+      }
+    });
+  }
+  function openEdit(id) {
+    var x = state.sessions.filter(function (s) { return s.id === id; })[0];
+    if (!x) return;
+    openEntry('Edit entry', x, {
+      delLabel: 'Delete',
+      save: function (rec) {
+        state.sessions.forEach(function (s) {
+          if (s.id === id) { s.cat = rec.cat; s.min = rec.min; s.date = rec.date; s.note = rec.note; }
+        });
+      },
+      del: function () {
+        if (!confirm('Delete this entry?')) return;
+        closeModal();
+        state.sessions = state.sessions.filter(function (s) { return s.id !== id; });
+        persist();
+      }
+    });
+  }
+
+  function openCats() {
+    var draft = state.cats.map(function (c) { return { id: c.id, name: c.name, hex: c.hex, hours: fmtH(c.target), work: c.work }; });
+    function used(id) {
+      return (state.timer && state.timer.cat === id) || state.sessions.some(function (x) { return x.cat === id; });
+    }
+    function pull() {
+      draft.forEach(function (c, i) { c.name = $('cN' + i).value; c.hours = $('cT' + i).value; c.work = $('cW' + i).checked; });
+    }
+    function draw() {
+      $('cList').innerHTML = draft.map(function (c, i) {
+        return '<div class="ct" style="--c:' + c.hex + '"><div class="ct-r">' +
+          '<input id="cN' + i + '" maxlength="24" autocomplete="off" aria-label="Category name" placeholder="Name" value="' + esc(c.name) + '">' +
+          '<input id="cT' + i + '" inputmode="decimal" autocomplete="off" aria-label="Weekly target in hours" placeholder="0" value="' + esc(c.hours) + '">' +
+          '<button class="btn" data-act="cat-del" data-i="' + i + '" aria-label="Remove ' + esc(c.name || 'category') + '">' + UI.icon('close', 15) + '</button></div>' +
+          '<label class="ct-w"><input type="checkbox" id="cW' + i + '"' + (c.work ? ' checked' : '') + '>Counts toward total work hours</label></div>';
+      }).join('');
+      $('cAdd').hidden = draft.length >= PALETTE.length;
+    }
+    openModal('Categories', '<div class="sub" style="margin-bottom:12px">Name and weekly target in hours. Use 0 for no target.</div>' +
+      '<div id="cList"></div><button class="btn sm" id="cAdd" data-act="cat-add">' + UI.icon('plus', 14) + 'Add category</button>' +
+      '<div class="m-err" id="mErr" role="alert" style="margin-top:10px"></div>' +
+      '<div class="m-act"><button class="btn" data-act="m-close">Cancel</button><button class="btn gold" data-act="m-save">Save</button></div>',
+    {
+      add: function () {
+        pull();
+        var hex = PALETTE.filter(function (h) { return !draft.some(function (c) { return c.hex === h; }); })[0] || PALETTE[0];
+        draft.push({ id: uid('c'), name: '', hex: hex, hours: '0', work: true });
+        draw(); $('cN' + (draft.length - 1)).focus();
+      },
+      remove: function (i) {
+        pull();
+        if (used(draft[i].id)) return err('“' + draft[i].name + '” has logged hours. Move or delete those entries first, or just rename it.');
+        if (draft.length === 1) return err('Keep at least one category.');
+        draft.splice(i, 1); err(''); draw();
+      },
+      save: function () {
+        pull();
+        var out = [];
+        for (var i = 0; i < draft.length; i++) {
+          var c = draft[i], h = Number(String(c.hours).trim().replace(',', '.'));
+          if (!c.name.trim()) return err('Every category needs a name.');
+          if (!isFinite(h) || h < 0 || h > 168) return err('Weekly targets must be between 0 and 168 hours.');
+          out.push({ id: c.id, name: c.name.trim(), hex: c.hex, target: Math.round(h * 60), work: c.work });
+        }
+        state.cats = out;
+        closeModal(); persist();
+      }
+    });
+    draw();
+    $('cN0').focus();
+  }
+
+  // ---------------------------------------------------------------
+  // Actions
+  // ---------------------------------------------------------------
+  document.addEventListener('click', function (ev) {
+    if (ev.target === $('modalBg')) { closeModal(); return; }
+    var b = ev.target.closest('[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act'), id = b.getAttribute('data-id');
+    if (act === 'start') { if (!state.timer) { state.timer = { cat: id, start: Date.now() }; persist(); } }
+    else if (act === 'stop') openStop();
+    else if (act === 'add') openEntry('Add hours', { cat: state.cats[0].id, date: GS.todayKey() }, { save: add });
+    else if (act === 'edit') openEdit(id);
+    else if (act === 'cats') openCats();
+    else if (act === 'year') { year += Number(b.getAttribute('data-d')); renderTotals(); renderWeeks(); }
+    else if (act === 'week') {
+      selWeek = id; renderWeeks(); renderEntries();
+      $('entriesHead').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    else if (act === 'm-close') closeModal();
+    else if (act === 'm-save') ctx.save();
+    else if (act === 'm-del') ctx.del();
+    else if (act === 'cat-add') ctx.add();
+    else if (act === 'cat-del') ctx.remove(Number(b.getAttribute('data-i')));
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (!ctx) return;
+    if (ev.key === 'Escape') closeModal();
+    else if (ev.key === 'Enter' && ev.target.matches('.modal input:not([type=checkbox])')) { ev.preventDefault(); ctx.save(); }
+  });
+
+  // Another tab, or another device through sync, changed the log. An open
+  // sheet sits outside what render() redraws, so it is never disturbed.
+  function reload() { state = load(); render(); }
+  window.addEventListener('storage', function (ev) { if (ev.key === KEY) reload(); });
+
+  var shownDay = GS.todayKey();
+  setInterval(function () {
+    if (state.timer && $('clock')) $('clock').textContent = fmtClock(Date.now() - state.timer.start);
+    if (GS.todayKey() !== shownDay) {
+      // Follow the calendar only if the current week was being shown.
+      if (selWeek === GS.weekStart(shownDay)) selWeek = GS.weekStart(GS.todayKey());
+      shownDay = GS.todayKey(); render();
+    }
+  }, 1000);
+
+  render();
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (typeof initCloudSync !== 'function') return;
+    initCloudSync({ appKey: 'grind', syncedKeys: [KEY], onApplied: reload });
+  });
+})();
+</script>
+</body>
+</html>

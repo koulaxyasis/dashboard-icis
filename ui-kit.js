@@ -62,6 +62,7 @@
   var WORLD = [
     { key: 'hub',     href: 'index.html',     lore: 'Adventurer Hub',    practical: 'Home',            icon: 'star',     color: '#E9BE6E' },
     { key: 'planner', href: 'planner.html',   lore: 'War Room',          practical: 'Planner',         icon: 'planner',  color: '#F0A868' },
+    { key: 'grind',   href: 'grind.html',     lore: 'The Grind',         practical: 'Productive Hours',icon: 'clock',    color: '#8FB8F0' },
     { key: 'elements',href: 'elements.html',  lore: 'Four Elements',     practical: 'Daily Balance',   icon: 'elements', color: '#9FC9C2' },
     { key: 'guild',   href: 'guild.html',     lore: "Adventurer's Guild",practical: 'Projects',        icon: 'guild',    color: '#A78BFA' },
     { key: 'training',href: 'gym.html',       lore: 'Training Grounds',  practical: 'Fitness',         icon: 'training', color: '#F87171' },
