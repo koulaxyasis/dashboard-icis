@@ -94,7 +94,7 @@ function open(width) {
     click('[data-act="cats"]'); click('[data-act="cat-del"][data-i="0"]');
     chk('a category with hours cannot be removed', /logged hours/.test(d.getElementById('mErr').textContent));
     fill({ cN1: 'Uni', cT1: '1' }); click('[data-act="cat-add"]'); fill({ cN4: 'Reading', cT4: '2,5' }); click('[data-act="m-save"]');
-    eq('rename, retarget and add', data().cats.map(function (c) { return c.name + c.target; }).join(), 'Career1080,Uni60,Income600,Gym300,Reading150');
+    eq('rename, retarget and add', data().cats.map(function (c) { return c.name + c.target; }).join(), 'Career1500,Uni60,Income600,Gym300,Reading150');
     eq('sessions untouched', data().sessions.length, 5);
     [320, 390, 768, 1100].forEach(function (x) {
       f.style.width = x + 'px';
@@ -107,7 +107,12 @@ function open(width) {
       { id: 'career', name: 'Career', hex: '#E9BE6E', target: 600, work: true }, { id: 'study', name: 'Study', hex: '#A78BFA', target: 1200, work: true }] }));
     snap = localStorage.getItem(KEY);
     f = await open(390); d = f.contentWindow.document;
-    eq('old starter raised, own target kept', d.getElementById('weekWork').textContent, '0 / 38h');
+    eq('old starter raised, own target kept', d.getElementById('weekWork').textContent, '0 / 45h');
+    f.remove();
+    localStorage.setItem(KEY, snap.replace('"v":1', '"v":2').replace('600', '1080').replace('1200', '1320'));
+    snap = localStorage.getItem(KEY);
+    f = await open(390); d = f.contentWindow.document;
+    eq('v2 starters move too: Career 25h, Study 15h', [].map.call(d.querySelectorAll('.go-w'), function (e) { return e.textContent; }).join(), '0 / 25h this week,0 / 15h this week');
     eq('and the load still writes nothing', localStorage.getItem(KEY) === snap, true);
     f.remove();
     localStorage.removeItem(KEY);

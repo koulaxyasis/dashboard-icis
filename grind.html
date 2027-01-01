@@ -146,14 +146,18 @@ input[type=date] { color-scheme:dark; }
   var DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   var DAY_MIN = 1440;
 
-  // Starter targets: 50 work hours a week, gym on top.
-  // v1 shipped lower ones; a saved target still equal to its v1 starter
-  // was never chosen, so it moves up. Anything you set yourself is kept.
-  var V1_TARGET = { career: 600, study: 900, income: 360 };
+  // Starter targets: 50 work hours a week, half of them Career, gym on top.
+  // Earlier versions shipped other ones; a saved target still equal to its
+  // old starter was never chosen, so it moves. Anything you set is kept.
+  var VERSION = 3;
+  var OLD_TARGET = {
+    1: { career: 600, study: 900, income: 360 },
+    2: { career: 1080, study: 1320, income: 600 }
+  };
   function defaults() {
     return [
-      { id: 'career', name: 'Career', hex: PALETTE[0], target: 1080, work: true },
-      { id: 'study',  name: 'Study',  hex: PALETTE[1], target: 1320, work: true },
+      { id: 'career', name: 'Career', hex: PALETTE[0], target: 1500, work: true },
+      { id: 'study',  name: 'Study',  hex: PALETTE[1], target: 900, work: true },
       { id: 'income', name: 'Income', hex: PALETTE[2], target: 600, work: true },
       { id: 'gym',    name: 'Gym',    hex: PALETTE[3], target: 300, work: false }
     ];
@@ -167,11 +171,12 @@ input[type=date] { color-scheme:dark; }
     var s = GS.readJSON(KEY, null);
     if (!s || typeof s !== 'object') s = { v: 1 };
     if (!Array.isArray(s.cats) || !s.cats.length) s.cats = defaults();
-    if (!(s.v >= 2)) {
+    if (!(s.v >= VERSION)) {
+      var old = OLD_TARGET[s.v] || OLD_TARGET[1];
       defaults().forEach(function (d) {
-        s.cats.forEach(function (c) { if (c.id === d.id && c.target === V1_TARGET[d.id]) c.target = d.target; });
+        s.cats.forEach(function (c) { if (c.id === d.id && c.target === old[d.id]) c.target = d.target; });
       });
-      s.v = 2;
+      s.v = VERSION;
     }
     if (!Array.isArray(s.sessions)) s.sessions = [];
     s.cats.forEach(function (c, i) { if (!/^#[0-9a-f]{6}$/i.test(c.hex)) c.hex = PALETTE[i % PALETTE.length]; });
