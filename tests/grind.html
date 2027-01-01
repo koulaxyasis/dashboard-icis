@@ -41,6 +41,8 @@ function open(width) {
     eq('first visit writes nothing', localStorage.getItem(KEY), 'null');
     eq('starter categories', [].map.call(d.querySelectorAll('.go-n span'), function (e) { return e.textContent; }).join(), 'Career,Study,Income,Gym');
 
+    eq('weekly work goal is 50h, gym apart', d.getElementById('weekWork').textContent, '0 / 50h');
+
     // manual entry, decimal comma
     click('[data-act="add"]'); click('[data-act="m-save"]');
     chk('empty entry is refused', /how long/.test(d.getElementById('mErr').textContent) && !data());
@@ -56,9 +58,9 @@ function open(width) {
     eq('year total', q('.tot-h').textContent.trim(), '1.5 h');
 
     // edit, then delete
-    click('.en'); fill({ mH: '10', mM: '0' }); click('[data-act="m-save"]');
+    click('.en'); fill({ mCat: 'gym', mH: '10', mM: '0' }); click('[data-act="m-save"]');
     eq('edit keeps one entry', data().sessions.length + ':' + data().sessions[0].min, '1:600');
-    eq('reaching the 10h Career target colours the cell only there', d.querySelectorAll('#weeks td.hit').length, 1);
+    eq('reaching the 5h Gym target colours the cell only there', d.querySelectorAll('#weeks td.hit').length, 1);
     click('.en'); click('[data-act="m-del"]');
     eq('delete', data().sessions.length, 0);
 
@@ -92,12 +94,21 @@ function open(width) {
     click('[data-act="cats"]'); click('[data-act="cat-del"][data-i="0"]');
     chk('a category with hours cannot be removed', /logged hours/.test(d.getElementById('mErr').textContent));
     fill({ cN1: 'Uni', cT1: '1' }); click('[data-act="cat-add"]'); fill({ cN4: 'Reading', cT4: '2,5' }); click('[data-act="m-save"]');
-    eq('rename, retarget and add', data().cats.map(function (c) { return c.name + c.target; }).join(), 'Career600,Uni60,Income360,Gym300,Reading150');
+    eq('rename, retarget and add', data().cats.map(function (c) { return c.name + c.target; }).join(), 'Career1080,Uni60,Income600,Gym300,Reading150');
     eq('sessions untouched', data().sessions.length, 5);
     [320, 390, 768, 1100].forEach(function (x) {
       f.style.width = x + 'px';
       chk('no page overflow @' + x, d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1, 'got ' + d.documentElement.scrollWidth);
     });
+    f.remove();
+
+    // v1 starter targets move up, a target you chose stays
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, timer: null, sessions: [], cats: [
+      { id: 'career', name: 'Career', hex: '#E9BE6E', target: 600, work: true }, { id: 'study', name: 'Study', hex: '#A78BFA', target: 1200, work: true }] }));
+    snap = localStorage.getItem(KEY);
+    f = await open(390); d = f.contentWindow.document;
+    eq('old starter raised, own target kept', d.getElementById('weekWork').textContent, '0 / 38h');
+    eq('and the load still writes nothing', localStorage.getItem(KEY) === snap, true);
     f.remove();
     localStorage.removeItem(KEY);
   } catch (e) { L.push('FAIL threw: ' + e.message + '\n' + e.stack); }

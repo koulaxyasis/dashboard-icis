@@ -28,6 +28,9 @@
 
 /* ---- timer ---- */
 .tm { padding:16px; }
+.tm-wk { margin-bottom:14px; }
+.tm-wk-h { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:var(--text-2); margin-bottom:7px; }
+.tm-wk-h b { font-family:var(--mono); color:var(--text); }
 .tm-go { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
 @media (max-width:760px) { .tm-go { grid-template-columns:1fr 1fr; } }
 .go { min-width:0; text-align:left; padding:12px; border-radius:var(--r); border:1px solid var(--line); border-left:3px solid var(--c);
@@ -143,11 +146,15 @@ input[type=date] { color-scheme:dark; }
   var DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
   var DAY_MIN = 1440;
 
+  // Starter targets: 50 work hours a week, gym on top.
+  // v1 shipped lower ones; a saved target still equal to its v1 starter
+  // was never chosen, so it moves up. Anything you set yourself is kept.
+  var V1_TARGET = { career: 600, study: 900, income: 360 };
   function defaults() {
     return [
-      { id: 'career', name: 'Career', hex: PALETTE[0], target: 600, work: true },
-      { id: 'study',  name: 'Study',  hex: PALETTE[1], target: 900, work: true },
-      { id: 'income', name: 'Income', hex: PALETTE[2], target: 360, work: true },
+      { id: 'career', name: 'Career', hex: PALETTE[0], target: 1080, work: true },
+      { id: 'study',  name: 'Study',  hex: PALETTE[1], target: 1320, work: true },
+      { id: 'income', name: 'Income', hex: PALETTE[2], target: 600, work: true },
       { id: 'gym',    name: 'Gym',    hex: PALETTE[3], target: 300, work: false }
     ];
   }
@@ -160,6 +167,12 @@ input[type=date] { color-scheme:dark; }
     var s = GS.readJSON(KEY, null);
     if (!s || typeof s !== 'object') s = { v: 1 };
     if (!Array.isArray(s.cats) || !s.cats.length) s.cats = defaults();
+    if (!(s.v >= 2)) {
+      defaults().forEach(function (d) {
+        s.cats.forEach(function (c) { if (c.id === d.id && c.target === V1_TARGET[d.id]) c.target = d.target; });
+      });
+      s.v = 2;
+    }
     if (!Array.isArray(s.sessions)) s.sessions = [];
     s.cats.forEach(function (c, i) { if (!/^#[0-9a-f]{6}$/i.test(c.hex)) c.hex = PALETTE[i % PALETTE.length]; });
     s.sessions = s.sessions.filter(function (x) {
@@ -217,11 +230,16 @@ input[type=date] { color-scheme:dark; }
   // ---------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------
+  function weekBar(w) {
+    var wt = workTarget();
+    return '<div class="tm-wk"><div class="tm-wk-h"><span>Work this week</span><b id="weekWork">' + fmtH(w.work) + (wt ? ' / ' + fmtH(wt) : '') + 'h</b></div>' +
+      UI.bar(wt ? w.work / wt : 0, '#E9BE6E') + '</div>';
+  }
   function renderTimer() {
-    var t = state.timer;
+    var t = state.timer, w = sum(inWeek(GS.weekStart(GS.todayKey())));
     if (t) {
       var c = catOf(t.cat), at = new Date(t.start);
-      $('timer').innerHTML = '<div class="tm-run" style="--c:' + c.hex + '"><div class="tm-id">' +
+      $('timer').innerHTML = weekBar(w) + '<div class="tm-run" style="--c:' + c.hex + '"><div class="tm-id">' +
         '<div class="tm-c">' + esc(c.name) + '</div><div class="tm-t" id="clock">' + fmtClock(Date.now() - t.start) + '</div>' +
         '<div class="sub">Started ' + fmtDay(GS.dateKey(at)) + ', ' +
           String(at.getHours()).padStart(2, '0') + ':' + String(at.getMinutes()).padStart(2, '0') + '</div></div>' +
@@ -230,8 +248,7 @@ input[type=date] { color-scheme:dark; }
         '<button class="btn sm" data-act="add">' + UI.icon('plus', 14) + 'Add hours</button></div>';
       return;
     }
-    var w = sum(inWeek(GS.weekStart(GS.todayKey())));
-    $('timer').innerHTML = '<div class="tm-go">' + state.cats.map(function (c) {
+    $('timer').innerHTML = weekBar(w) + '<div class="tm-go">' + state.cats.map(function (c) {
       var m = w.cat[c.id] || 0;
       return '<button class="go" style="--c:' + c.hex + '" data-act="start" data-id="' + esc(c.id) + '" aria-label="Start timer: ' + esc(c.name) + '">' +
         '<div class="go-n">' + UI.icon('clock', 15) + '<span>' + esc(c.name) + '</span></div>' +
